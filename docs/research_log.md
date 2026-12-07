@@ -18,7 +18,22 @@ No results are recorded here that were not produced by a real execution.
 
 | Run | Date | Model | Type | Status |
 |-----|------|-------|------|--------|
-| (pending) | — | Qwen3-0.6B | real inference | not yet run |
+| (pending) | — | Qwen/Qwen3-0.6B | real inference | not yet run |
+
+### 2026-12-07 — Real-model attempt (blocked by network)
+
+- Offline validation complete: 30/30 tests pass, Ruff clean, dataset built
+  (256 prompts / 64 scenarios / 8 domains, splits 128/64/64), mock-model
+  pipeline run end-to-end with full artifact provenance.
+- Attempted to download `Qwen/Qwen3-0.6B` (~1.4 GB) from the Hugging Face
+  Hub for genuine CPU inference. Sustained throughput was ~16–35 KB/s
+  (both `huggingface.co` and `hf-mirror.com`), making the download
+  impractical on this connection. The attempt was abandoned; no partial
+  weights were used and no scientific claims are made.
+- To run later on a faster connection:
+  `python scripts/run_experiments.py --config configs/baseline.yaml --device cpu`
+  (optionally `--max-samples N` for a first smoke run). Qwen3-4B was not
+  attempted for the same reason; CPU feasibility is doubtful regardless.
 
 *Update this table only with actual executed runs. Mock-model tests are
 unit tests, not experiments.*
