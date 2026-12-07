@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "evaluation-awareness-logit-monitor"
+version = "0.1.0"
+description = "Small-scale replication and robustness audit of logit-based evaluation-awareness monitoring"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "scikit-learn>=1.3",
+    "matplotlib>=3.8",
+    "PyYAML>=6.0",
+    "torch>=2.1",
+    "transformers>=4.51",
+    "tokenizers>=0.21",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+eval-awareness-build-dataset = "eval_awareness.cli:build_dataset_main"
+eval-awareness-run = "eval_awareness.cli:run_experiments_main"
+eval-awareness-report = "eval_awareness.cli:report_main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]

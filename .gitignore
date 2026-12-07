@@ -1,0 +1,59 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+.cache/
+
+# Secrets and local credentials
+.env
+.env.*
+!.env.example
+.kaggle/
+kaggle.json
+.secrets/
+secrets.json
+credentials.json
+.netrc
+*.pem
+*.key
+
+# Model weights and large local artifacts (never commit)
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.gguf
+*.bin
+*.zip
+*.tar
+*.tar.gz
+models--*/
+hf_cache/
+huggingface/
+
+# Experiment outputs (results are committed selectively via results/)
+outputs/
+runs/
+*.log
+
+# External datasets (never commit raw third-party data)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+!data/processed/prompts.jsonl
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this software or dataset, please cite it as below."
+title: "A Small-Scale Replication and Robustness Audit of Logit-Based Evaluation-Awareness Monitoring"
+authors:
+  - family-names: "El Houazer"
+    given-names: "Mohamed"
+version: 0.1.0
+date-released: "2026-XX-XX"
+license: MIT
+repository-code: "https://github.com/mlhzer/evaluation-awareness-logit-monitor"
+abstract: >-
+  Empirical investigation of whether conditional token probabilities of a
+  prespecified evaluation-aware phrase provide a useful signal for
+  distinguishing evaluation-framed from deployment-framed prompts, and how
+  robust that signal is to phrase choice, prompt framing, and model
+  selection.
+keywords:
+  - evaluation awareness
+  - mechanistic interpretability
+  - AI safety
+  - language models
+  - logit monitoring
