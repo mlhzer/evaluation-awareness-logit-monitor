@@ -47,6 +47,7 @@ runs/
 # External datasets (never commit raw third-party data)
 data/raw/*
 !data/raw/.gitkeep
+!data/raw/scenarios.json
 data/processed/*
 !data/processed/.gitkeep
 !data/processed/prompts.jsonl
