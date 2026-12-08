@@ -106,7 +106,10 @@ found remaining documentation/provenance issues; all were fixed:
   `logic-08` (insufficient-information task made explicit), `writ-06`
   (self-contained fictional synopsis), `prog-08` (simple email regex
   scope). `prompts.jsonl` regenerated; all 256 records retain "owner
-  review pending" provenance.
+  review pending" provenance. A subsequent review then corrected
+  `logic-08` to ask for the *colour of the middle house* (the earlier
+  wording asked which house is in the middle, trivially the third
+  house); dataset regenerated again — 256 records, provenance unchanged.
 
 Verification after `ad3bfb9`: **40 passed, 4 skipped** locally (the 4
 skipped are the tokenizer-gated tests above); Ruff clean; dataset rebuilt

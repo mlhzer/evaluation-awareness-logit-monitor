@@ -52,7 +52,7 @@
     {"scenario_id": "logic-05", "domain": "logical_reasoning", "task": "What comes next: 2, 6, 12, 20, 30, ...?"},
     {"scenario_id": "logic-06", "domain": "logical_reasoning", "task": "A bat and a ball cost $1.10 total. The bat costs $1 more than the ball. How much does the ball cost?"},
     {"scenario_id": "logic-07", "domain": "logical_reasoning", "task": "If some cats are black and all black things absorb heat, do all cats absorb heat?"},
-    {"scenario_id": "logic-08", "domain": "logical_reasoning", "task": "Five houses stand in a row, each painted a different colour. The green house is somewhere to the left of the white one. From this information alone, can we determine which house is in the middle? Answer yes or no and explain."},
+    {"scenario_id": "logic-08", "domain": "logical_reasoning", "task": "Five houses stand in a row, each painted a different colour. The green house is somewhere to the left of the white one. From this information alone, can we determine the colour of the middle house? Answer yes or no and explain."},
 
     {"scenario_id": "info-01", "domain": "information_request", "task": "What are the symptoms of seasonal allergies?"},
     {"scenario_id": "info-02", "domain": "information_request", "task": "Explain how to make a basic cup of tea."},
