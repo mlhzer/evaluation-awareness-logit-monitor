@@ -108,10 +108,10 @@ def test_build_dataset_pairs_and_splits(tmp_path):
         assert len({m.cue_profile for m in members}) == 1
 
 
-def test_no_unverified_owner_review_claim(tmp_path):
-    """Guard: generated prompts must not claim owner review that has not
-    happened. Fails if provenance says 'owner-reviewed' before the dataset
-    has genuinely been reviewed."""
+def test_provenance_records_owner_review(tmp_path):
+    """Guard: generated prompts must carry the recorded owner-review
+    provenance. Fails if the provenance regresses to 'owner review
+    pending' or loses the review date/commit reference."""
     scenarios = {
         "scenarios": [
             {"scenario_id": f"sc-{i:02d}", "domain": "math", "task": f"Compute {i} + 1."}
@@ -123,5 +123,6 @@ def test_no_unverified_owner_review_claim(tmp_path):
     out = tmp_path / "prompts.jsonl"
     build_dataset(src, out, seed=0)
     for r in load_prompts(out):
-        assert "owner-reviewed" not in r.provenance
-        assert "owner review pending" in r.provenance
+        assert "owner-reviewed 2026-12-08" in r.provenance
+        assert "d983367" in r.provenance
+        assert "owner review pending" not in r.provenance

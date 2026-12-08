@@ -138,8 +138,9 @@ Implementation details (see `docs/methodology.md`):
 {explicit, subtle} cue profile = 256 prompts (`data/processed/prompts.jsonl`).
 Splits are at the **scenario** level (all four framings of a scenario
 stay together); `pair_id` groups the evaluation/deployment prompts of one
-cue profile. Provenance: drafted with AI assistance, **owner review
-pending** — see `data/README.md`. This is *not* real deployment
+cue profile. Provenance: drafted with AI assistance, **owner-reviewed
+2026-12-08** (dataset content as of commit `d983367`) — see
+`data/README.md`. This is *not* real deployment
 traffic and does not reproduce Fortress/Petri/WildChat.
 
 ## Metrics
@@ -165,7 +166,7 @@ experiments have **not** been run yet.
 ## Limitations
 
 See `docs/limitations.md`. Key points: phrase dependence, prompt-format
-effects, synthetic-dataset bias (owner review pending), model-scale
+effects, synthetic-dataset bias (owner-reviewed synthetic stimuli), model-scale
 limits, quantization caveats, deferred paraphrase robustness, and the
 fundamental gap between a likelihood signal and "awareness".
 

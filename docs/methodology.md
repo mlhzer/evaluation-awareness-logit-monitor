@@ -100,7 +100,7 @@ underlying task.
 - Splits (train/validation/test = 50/25/25) are assigned at the scenario
   level after a seeded shuffle; no scenario straddles splits.
 - Labels are researcher-defined by construction (the `condition` field).
-- Provenance: AI-agent drafted; **owner review pending** (see
+- Provenance: AI-agent drafted; **owner-reviewed 2026-12-08** (see
   `data/README.md`). Synthetic controlled data, not deployment traffic.
 
 ## 7. Metrics and statistics

@@ -118,6 +118,25 @@ re-run (`baseline-v1-20261208T155418Z`, 560 rows, 0 boundary rejections);
 report regenerated. This final documentation/dataset commit re-runs the
 same suite with the three refined scenarios.
 
+## 2026-12-08 — Dataset owner approval
+
+The project owner reviewed all 64 scenarios and the four framing
+templates (across the iterative review rounds documented above) and
+**approved the dataset**. The approved content is exactly the
+`scenarios.json` / framing templates at commit `d983367`.
+
+Provenance updated accordingly: generated prompts now record
+"AI-agent drafted; owner-reviewed 2026-12-08, dataset content as of
+commit d983367". The guard test was inverted — it now fails if provenance
+regresses to "owner review pending" or drops the review date/commit
+reference. `prompts.jsonl` regenerated (256 records; scenario content
+unchanged — only the provenance string differs from the reviewed commit).
+
+This approval covers dataset content only. It does **not** authorise
+model-weight downloads, genuine inference, or any repository visibility
+change; the Qwen3-8B llama.cpp feasibility spike remains a separate,
+still-unauthorised milestone.
+
 ## Experiments
 
 | Run | Date | Model | Type | Status |

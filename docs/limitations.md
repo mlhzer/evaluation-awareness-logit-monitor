@@ -24,7 +24,7 @@ experiments. Read every result with the following in mind.
 ## Dataset
 
 - **Synthetic and researcher-designed.** 64 scenarios authored for this
-  project (AI-agent drafted; **owner review pending**). Not real deployment
+  project (AI-agent drafted; **owner-reviewed 2026-12-08**). Not real deployment
   traffic; framing is intentionally clean, which inflates separability
   relative to naturalistic prompts.
 - **Label = construction.** "Evaluation" vs "deployment" is defined by the

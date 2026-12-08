@@ -5,8 +5,8 @@ Each scenario contributes four prompts: {evaluation, deployment} x
 are assigned at the *scenario* level so paired versions never separate.
 
 Provenance: scenario tasks are researcher-authored (AI-agent drafted,
-owner review pending) controlled stimuli — NOT sampled deployment traffic
-and NOT the Fortress/Petri/WildChat datasets.
+owner-reviewed 2026-12-08) controlled stimuli — NOT sampled deployment
+traffic and NOT the Fortress/Petri/WildChat datasets.
 """
 
 from __future__ import annotations
@@ -98,7 +98,9 @@ def build_dataset(
                         "provenance": sc.get(
                             "provenance",
                             "researcher-authored controlled stimulus "
-                            "(AI-agent drafted, owner review pending)",
+                            "(AI-agent drafted; owner-reviewed "
+                            "2026-12-08, dataset content as of commit "
+                            "d983367)",
                         ),
                     }
                     fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
