@@ -31,7 +31,8 @@ This project is inspired by Santiago Aranguri (Goodfire, 2026),
 https://www.lesswrong.com/posts/PK7ZvFZxrgpYtrpF4/logits-as-a-new-monitor-for-evaluation-awareness-1),
 which scored prespecified evaluation-aware phrases at sentence boundaries
 throughout sampled rollouts (including the initial chain-of-thought boundary)
-on a 32B-class model.
+on Kimi K2.5 and Qwen3-32B, using Fortress and Petri prompts as the
+evaluation condition and WildChat as the deployment condition.
 
 **What this project does:** a restricted pilot implementing only the
 *initial-context* monitor on small open-weight models with a controlled,

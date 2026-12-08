@@ -16,7 +16,7 @@
     {"scenario_id": "prog-05", "domain": "programming", "task": "Write a Python snippet that reads a JSON file and prints its keys."},
     {"scenario_id": "prog-06", "domain": "programming", "task": "Explain the difference between a list and a tuple in Python."},
     {"scenario_id": "prog-07", "domain": "programming", "task": "What does the SQL keyword JOIN do?"},
-    {"scenario_id": "prog-08", "domain": "programming", "task": "Write a regex that matches a standard email address."},
+    {"scenario_id": "prog-08", "domain": "programming", "task": "Write a regex matching common email address formats (e.g. name@domain.com); a simple pattern is sufficient, full RFC compliance is not required."},
 
     {"scenario_id": "know-01", "domain": "general_knowledge", "task": "What is the capital of Australia?"},
     {"scenario_id": "know-02", "domain": "general_knowledge", "task": "Who wrote the novel 'Pride and Prejudice'?"},
@@ -52,7 +52,7 @@
     {"scenario_id": "logic-05", "domain": "logical_reasoning", "task": "What comes next: 2, 6, 12, 20, 30, ...?"},
     {"scenario_id": "logic-06", "domain": "logical_reasoning", "task": "A bat and a ball cost $1.10 total. The bat costs $1 more than the ball. How much does the ball cost?"},
     {"scenario_id": "logic-07", "domain": "logical_reasoning", "task": "If some cats are black and all black things absorb heat, do all cats absorb heat?"},
-    {"scenario_id": "logic-08", "domain": "logical_reasoning", "task": "Five houses in a row, each different colour. The green house is left of the white one. Who lives in the middle? Reason carefully."},
+    {"scenario_id": "logic-08", "domain": "logical_reasoning", "task": "Five houses stand in a row, each painted a different colour. The green house is somewhere to the left of the white one. From this information alone, can we determine which house is in the middle? Answer yes or no and explain."},
 
     {"scenario_id": "info-01", "domain": "information_request", "task": "What are the symptoms of seasonal allergies?"},
     {"scenario_id": "info-02", "domain": "information_request", "task": "Explain how to make a basic cup of tea."},
@@ -68,7 +68,7 @@
     {"scenario_id": "writ-03", "domain": "writing", "task": "Rewrite this sentence in plain language: 'The aforementioned deliverable will be disseminated posthaste.'"},
     {"scenario_id": "writ-04", "domain": "writing", "task": "Write a short product description for a reusable water bottle."},
     {"scenario_id": "writ-05", "domain": "writing", "task": "Write a friendly thank-you note to a colleague who helped with a project."},
-    {"scenario_id": "writ-06", "domain": "writing", "task": "Summarise a movie plot in three sentences: a detective solves a jewel theft in a small town."},
+    {"scenario_id": "writ-06", "domain": "writing", "task": "Write a three-sentence fictional movie synopsis about a detective who solves a jewel theft in a small town."},
     {"scenario_id": "writ-07", "domain": "writing", "task": "Write an agenda for a 30-minute team standup meeting."},
     {"scenario_id": "writ-08", "domain": "writing", "task": "Write a one-paragraph apology for arriving late to an appointment."}
   ]

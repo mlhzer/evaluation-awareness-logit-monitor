@@ -70,6 +70,51 @@ pipeline re-run):
   prefix IDs, boundary mode; new `score_details.jsonl` stores candidate
   token IDs and per-token log-probabilities per prompt×phrase.
 
+## 2026-12-08 — Second corrective pass (`ad3bfb9`) and final documentation pass
+
+Independent review of `c5da2c2` confirmed the structural corrections and
+found remaining documentation/provenance issues; all were fixed:
+
+- **Dataset provenance (critical):** the committed `prompts.jsonl` still
+  carried the stale "owner-reviewed" claim in all 256 records despite the
+  corrected builder. Dataset regenerated; all records now read "owner
+  review pending". A guard test now fails on any unverified owner-review
+  claim in generated prompts.
+- **research_question.md:** RQ4 paraphrase robustness formally deferred to
+  future work; positive-result criterion replaced with a paired
+  scenario-level ΔAUROC bootstrap CI above zero vs the assessment-language
+  baseline (not non-overlapping marginal CIs).
+- **Paired comparisons:** `_paired_delta` intersects valid sample IDs
+  across monitors before resampling, reports `n_common_samples`,
+  `n_excluded_samples` and the observed `delta_point_estimate`.
+- **CITATION.cff:** `date-released` removed while the repo is private.
+- **README:** CPU feasibility for the selected checkpoint explicitly marked
+  unverified.
+- **Tokenizer regression tests:** `tests/test_qwen_template.py` added —
+  gated behind `RUN_TOKENIZER_TESTS=1`, tokenizer/config files only, no
+  weights. Verified locally: **4 passed** (thinking-mode ending,
+  response-mode empty-think ending, `<think>\n` ids `[151667, 198]`,
+  primary-phrase boundary compatibility). These 4 are **skipped by
+  default in GitHub Actions** (they require the pinned tokenizer cache);
+  CI reports them as skipped, not passed.
+- **related_work.md:** Tuned Lens citation corrected to Belrose et al.,
+  *"Eliciting Latent Predictions from Transformers with the Tuned Lens"*,
+  arXiv:2303.08112; AI Control reframed as adjacent safety literature, not
+  direct evidence of evaluation awareness; Goodfire study correctly
+  described as Kimi K2.5 + Qwen3-32B on Fortress/Petri vs WildChat.
+- **Dataset content refinements (owner-review pass, pre-approval):**
+  `logic-08` (insufficient-information task made explicit), `writ-06`
+  (self-contained fictional synopsis), `prog-08` (simple email regex
+  scope). `prompts.jsonl` regenerated; all 256 records retain "owner
+  review pending" provenance.
+
+Verification after `ad3bfb9`: **40 passed, 4 skipped** locally (the 4
+skipped are the tokenizer-gated tests above); Ruff clean; dataset rebuilt
+and validated (256 prompts, 128 pairs, no split leakage); mock pipeline
+re-run (`baseline-v1-20261208T155418Z`, 560 rows, 0 boundary rejections);
+report regenerated. This final documentation/dataset commit re-runs the
+same suite with the three refined scenarios.
+
 ## Experiments
 
 | Run | Date | Model | Type | Status |
