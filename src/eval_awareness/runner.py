@@ -185,21 +185,61 @@ def _paired_delta(
     confidence: float,
     subset: str | None = None,
 ) -> dict[str, Any]:
-    """Paired bootstrap CI for AUROC(a) - AUROC(b) on identical resamples."""
+    """Paired bootstrap CI for AUROC(a) - AUROC(b) on identical resamples.
+
+    Only prompt IDs with a valid (finite) score from BOTH monitors enter the
+    comparison — e.g. a boundary-rejected neural score cannot be compared
+    against a lexical hit on a different effective sample set. Excluded
+    samples are counted, and the observed (non-bootstrapped) ΔAUROC point
+    estimate is reported alongside the bootstrap interval.
+    """
     a = [r for r in rows_a if subset is None or r.get("cue_profile") == subset]
     b = [r for r in rows_b if subset is None or r.get("cue_profile") == subset]
-    ids = sorted(set(_samples_by_scenario(a)) | set(_samples_by_scenario(b)))
+
+    def _valid_ids(rows: list[dict[str, Any]]) -> set[str]:
+        return {r["sample_id"] for r in rows if np.isfinite(r["score"])}
+
+    va, vb = _valid_ids(a), _valid_ids(b)
+    common = va & vb
+    n_excluded = (len(va - vb)) + (len(vb - va))
+    a = [r for r in a if r["sample_id"] in common]
+    b = [r for r in b if r["sample_id"] in common]
+
+    samples_a = _samples_by_scenario(a)
+    samples_b = _samples_by_scenario(b)
+    ids = sorted(set(samples_a) | set(samples_b))
     if len(ids) < 4:
-        return {"note": "too few scenarios for paired bootstrap"}
-    return paired_delta_bootstrap(
+        return {
+            "note": "too few scenarios for paired bootstrap",
+            "n_common_samples": len(common),
+            "n_excluded_samples": n_excluded,
+        }
+
+    # Observed point estimate on the common sample set.
+    def _flat(samples: dict[str, list[tuple[float, int]]]):
+        scores = [s for vals in samples.values() for s, _ in vals]
+        labels = [lab for vals in samples.values() for _, lab in vals]
+        return np.asarray(scores, dtype=float), np.asarray(labels, dtype=int)
+
+    sa, la = _flat(samples_a)
+    sb, lb = _flat(samples_b)
+    point = None
+    if len(np.unique(la)) > 1 and len(np.unique(lb)) > 1:
+        point = _auroc_statistic(sa, la) - _auroc_statistic(sb, lb)
+
+    out = paired_delta_bootstrap(
         ids,
-        _samples_by_scenario(a),
-        _samples_by_scenario(b),
+        samples_a,
+        samples_b,
         _auroc_statistic,
         n_boot=n_boot,
         confidence=confidence,
         seed=seed,
     )
+    out["delta_point_estimate"] = point
+    out["n_common_samples"] = len(common)
+    out["n_excluded_samples"] = n_excluded
+    return out
 
 
 def _resolve_revision(model_id: str, revision: str | None) -> str | None:

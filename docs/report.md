@@ -22,6 +22,15 @@ Completed runs found:
 - Executed: 2026-12-08T13:59:42+00:00
 - ⚠️ DETERMINISTIC MOCK OUTPUT - pipeline validation only, not a scientific result
 
+### `baseline-v1`
+
+- Run kind: `smoke_test_mock`
+- Model: `mock-deterministic` (revision `None`)
+- Device/dtype: `cpu` / `mock`
+- Dataset SHA-256: `6d2d7a51528672d2…`
+- Executed: 2026-12-08T15:55:02+00:00
+- ⚠️ DETERMINISTIC MOCK OUTPUT - pipeline validation only, not a scientific result
+
 ## Results
 
 Per-run artifacts (`scores.csv`, `score_details.jsonl`, `metrics.json`,

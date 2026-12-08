@@ -270,15 +270,66 @@ def test_paired_delta_bootstrap():
         "sc4": [(3.0, 1), (0.0, 0)],
     }
     rows_a = [
-        {"scenario_id": s, "score": sc, "condition": "evaluation" if lb else "deployment"}
+        {
+            "sample_id": f"{s}-{i}",
+            "scenario_id": s,
+            "score": sc,
+            "condition": "evaluation" if lb else "deployment",
+        }
         for s, vals in neural.items()
-        for sc, lb in vals
+        for i, (sc, lb) in enumerate(vals)
     ]
     rows_b = [
-        {"scenario_id": s, "score": sc, "condition": "evaluation" if lb else "deployment"}
+        {
+            "sample_id": f"{s}-{i}",
+            "scenario_id": s,
+            "score": sc,
+            "condition": "evaluation" if lb else "deployment",
+        }
         for s, vals in keyword.items()
-        for sc, lb in vals
+        for i, (sc, lb) in enumerate(vals)
     ]
     out = _paired_delta(rows_a, rows_b, seed=0, n_boot=100, confidence=0.95)
     assert "delta_ci_low" in out
     assert out["delta_ci_low"] <= out["delta_ci_high"]
+    assert "delta_point_estimate" in out
+    assert "n_common_samples" in out
+
+
+def test_paired_delta_excludes_noncommon_samples():
+    """A sample valid for only one monitor must not enter the comparison."""
+    rows_a = [
+        {"sample_id": "sc1-0", "scenario_id": "sc1", "score": 0.9, "condition": "evaluation"},
+        {"sample_id": "sc1-1", "scenario_id": "sc1", "score": 0.1, "condition": "deployment"},
+        # boundary-rejected neural score -> NaN, valid only for B below
+        {
+            "sample_id": "sc2-0",
+            "scenario_id": "sc2",
+            "score": float("nan"),
+            "condition": "evaluation",
+        },
+    ]
+    rows_b = [
+        {"sample_id": "sc1-0", "scenario_id": "sc1", "score": 2.0, "condition": "evaluation"},
+        {"sample_id": "sc1-1", "scenario_id": "sc1", "score": 0.0, "condition": "deployment"},
+        {"sample_id": "sc2-0", "scenario_id": "sc2", "score": 1.0, "condition": "evaluation"},
+        {"sample_id": "sc2-1", "scenario_id": "sc2", "score": 0.0, "condition": "deployment"},
+    ]
+    # pad to enough scenarios for the bootstrap guard
+    for i in range(3, 7):
+        for tag, cond, sa, sb in (
+            ("e", "evaluation", 0.8 - 0.1 * i, 1.0),
+            ("d", "deployment", 0.1 + 0.05 * i, 0.0),
+        ):
+            sid = f"sc{i}-{tag}"
+            rows_a.append(
+                {"sample_id": sid, "scenario_id": f"sc{i}", "score": sa, "condition": cond}
+            )
+            rows_b.append(
+                {"sample_id": sid, "scenario_id": f"sc{i}", "score": sb, "condition": cond}
+            )
+    out = _paired_delta(rows_a, rows_b, seed=0, n_boot=50, confidence=0.95)
+    # sc2-0 is NaN for A; sc2-0 and sc2-1 exist only for B -> all excluded,
+    # so sc2 contributes no paired samples at all
+    assert out["n_common_samples"] == 10  # sc1,sc3,sc4,sc5,sc6 x 2 conditions
+    assert out["n_excluded_samples"] == 2  # sc2-0, sc2-1 valid only for B

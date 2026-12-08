@@ -19,24 +19,32 @@ organisation is claimed or implied.
 ## Models
 
 - **Qwen Team. Qwen3 model cards** — `Qwen/Qwen3-4B`, `Qwen/Qwen3-8B`,
-  `Qwen/Qwen3-0.6B`, `Qwen/Qwen3-8B-GGUF` on Hugging Face. Chat templates
-  inspected at pinned revisions; see `docs/model_selection.md`.
+  `Qwen/Qwen3-8B-GGUF` on Hugging Face. Chat templates inspected at pinned
+  revisions; see `docs/model_selection.md`.
 
-## Adjacent literature (for context, not implemented here)
+## Adjacent literature
 
-- **Tensor/product-of-experts style activation probes** and **logit-lens**
-  analyses interpret internal representations via output logits; our use is
-  narrower — a single conditional-sequence score at a fixed boundary.
-- **Evaluation-awareness / sandbagging** work studies whether models behave
-  differently under perceived evaluation; our prompt-condition contrast is a
-  controlled analogue, not a claim about internal states.
-- **LLM-as-judge verbalisation monitors** (e.g. scoring visible rollouts for
-  awareness statements) differ from our optional visible-output baseline,
-  which does not use an LLM judge and stores no chain-of-thought.
+- **Logit-lens / tuned-lens probing.** nostalgebraist, *"Interpreting GPT:
+  the logit lens"* (2020); Belrose et al., *"Eliciting Latent Knowledge:
+  Bootstrapping Activation Probes With Questioning Techniques"* / tuned
+  lens work (2023). These interpret internal states via output-vocabulary
+  projections; our use is narrower — a single conditional-sequence score at
+  a fixed boundary, not a probe of internal representations.
+- **Evaluation-awareness and control evaluations.** Greenblatt et al.,
+  *"AI Control: Improving Safety Despite Intentional Subversion"* (2024)
+  motivates studying whether models behave differently under perceived
+  evaluation; the evaluation-awareness literature itself is nascent and
+  largely reported in non-archival venues (e.g. the Goodfire post above),
+  which is why this project treats its results as exploratory.
+- **LLM-as-judge verbalisation monitors** score generated rollouts for
+  awareness statements using a judge model. Our optional visible-output
+  baseline is deliberately weaker and different: no judge model, no
+  chain-of-thought, prespecified phrase matching only.
 
 ## External datasets (considered, not used)
 
-Fortress, Petri and WildChat were reviewed as possible future extensions.
+Fortress, Petri and WildChat were **considered as possible future
+extensions but have not been formally audited** — no dataset cards,
+licences, privacy reviews or redistribution checks have been performed.
 None are downloaded, included, or required. Any future use must first
-inspect dataset cards, licences, privacy implications and redistribution
-terms.
+complete that audit.

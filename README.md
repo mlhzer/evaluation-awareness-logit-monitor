@@ -80,7 +80,9 @@ results/                       actual outputs only (never fabricated)
 
 ## Installation
 
-Python ≥ 3.11. CPU is sufficient for the default model.
+Python ≥ 3.11. The software supports CPU and CUDA inference; **feasibility
+of the selected checkpoint (Qwen3-4B BF16, ~8 GB weights) on a 16 GB CPU-only
+machine is unverified** — see `docs/model_selection.md`.
 
 ```bash
 python -m venv .venv

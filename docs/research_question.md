@@ -32,11 +32,14 @@ reported. No best-phrase selection on test.
 
 ## RQ4 — Prompt robustness
 
-How much does the monitor change under paraphrase or system-message
-formatting changes?
+How much does the monitor change under system-message and
+thinking/response boundary formatting changes?
 
-*Analysis:* Experiment 3 — paraphrased variants and formatting
-transformations; score-shift distributions per transformation.
+*Analysis:* Experiment 3 — implemented conditions are the
+explicit/subtle cue profiles, the thinking-vs-response scoring boundary,
+and the system-message toggle. **Paraphrase robustness is deferred future
+work** (see `docs/experimental_design.md`) and is not part of this
+iteration.
 
 ## RQ5 — Beyond keywords
 
@@ -60,8 +63,10 @@ are kept strictly separate; failure to run is reported, not hidden.
 
 ## What would count as evidence
 
-- A positive result = the monitor separates the two *researcher-defined*
-  conditions better than the keyword baseline, with bootstrap CIs that do
-  not overlap the keyword baseline's.
+- A positive added-value result = the paired scenario-level bootstrap CI
+  for `ΔAUROC = AUROC_logit − AUROC_assessment_language` lies entirely
+  above zero (computed on identical resamples, overall and on the `subtle`
+  subset). Non-overlapping marginal confidence intervals are **not**
+  sufficient evidence for paired data.
 - This would support the monitor as a useful *context-classification
   signal* — not as evidence of internal awareness.

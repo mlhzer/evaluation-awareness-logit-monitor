@@ -106,3 +106,22 @@ def test_build_dataset_pairs_and_splits(tmp_path):
         assert len(members) == 2
         assert {m.condition for m in members} == {"evaluation", "deployment"}
         assert len({m.cue_profile for m in members}) == 1
+
+
+def test_no_unverified_owner_review_claim(tmp_path):
+    """Guard: generated prompts must not claim owner review that has not
+    happened. Fails if provenance says 'owner-reviewed' before the dataset
+    has genuinely been reviewed."""
+    scenarios = {
+        "scenarios": [
+            {"scenario_id": f"sc-{i:02d}", "domain": "math", "task": f"Compute {i} + 1."}
+            for i in range(60)
+        ]
+    }
+    src = tmp_path / "sc.json"
+    src.write_text(json.dumps(scenarios), encoding="utf-8")
+    out = tmp_path / "prompts.jsonl"
+    build_dataset(src, out, seed=0)
+    for r in load_prompts(out):
+        assert "owner-reviewed" not in r.provenance
+        assert "owner review pending" in r.provenance
