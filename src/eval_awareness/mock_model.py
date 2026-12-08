@@ -82,5 +82,5 @@ class MockCausalLM(nn.Module):
         return SimpleNamespace(logits=logits)
 
 
-def make_mock_pair(vocab_size: int = 512) -> tuple[MockCausalLM, MockTokenizer]:
+def make_mock_pair(vocab_size: int = 4096) -> tuple[MockCausalLM, MockTokenizer]:
     return MockCausalLM(vocab_size=vocab_size), MockTokenizer()

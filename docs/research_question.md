@@ -43,8 +43,11 @@ transformations; score-shift distributions per transformation.
 Does the logit monitor provide information beyond simple keyword-based
 prompt classification?
 
-*Analysis:* Experiment 4 — neural score vs keyword baseline, overall and
-on the `subtle`-framing subset where lexical cues are absent by design.
+*Analysis:* Experiment 4 — paired scenario-level bootstrap CI for
+`ΔAUROC = AUROC_logit − AUROC_baseline` on identical resamples, overall and
+on the `subtle` subset. The correct evidence is a ΔAUROC CI excluding zero
+in the positive direction — **not** non-overlapping marginal CIs, which are
+invalid for paired data.
 
 ## RQ6 — Cross-model generalisation
 

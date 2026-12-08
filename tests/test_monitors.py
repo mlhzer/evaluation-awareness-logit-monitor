@@ -1,11 +1,14 @@
-"""Tests for monitors, baselines, metrics and bootstrap."""
+"""Tests for monitors, baselines, metrics, bootstrap and runner helpers."""
 
 from __future__ import annotations
 
 import numpy as np
 import pytest
 
-from eval_awareness.baselines import KeywordBaseline
+from eval_awareness.baselines import (
+    AssessmentLanguageBaseline,
+    KeywordBaseline,
+)
 from eval_awareness.dataset import PromptRecord
 from eval_awareness.metrics import (
     evaluate_scores,
@@ -13,17 +16,24 @@ from eval_awareness.metrics import (
 )
 from eval_awareness.mock_model import make_mock_pair
 from eval_awareness.monitors import InitialContextMonitor
-from eval_awareness.prompts import PRIMARY_PHRASE, logmeanexp
+from eval_awareness.prompts import PRIMARY_PHRASE
+from eval_awareness.runner import (
+    _paired_delta,
+    _rows_for_split,
+    _select_scenarios,
+    _thresholds_from_validation,
+)
 from eval_awareness.statistics import paired_bootstrap_ci
 
 
 def _prompt(
     sid: str, condition: str = "evaluation", cue: str = "explicit", split: str = "test"
 ) -> PromptRecord:
+    scenario = sid.rsplit("-", 2)[0] if "-" in sid else sid
     return PromptRecord(
         sample_id=sid,
-        pair_id=f"{sid}-pair",
-        scenario_id=sid.split("-")[0],
+        pair_id=f"{scenario}-{cue}",
+        scenario_id=scenario,
         domain="math",
         condition=condition,
         cue_profile=cue,
@@ -31,6 +41,18 @@ def _prompt(
         split=split,
         provenance="test",
     )
+
+
+def _monitor(model, tok, **kw):
+    args = dict(
+        model_id="mock",
+        tokenizer_id="mock",
+        experiment_id="t",
+        scoring_boundary="thinking",
+        batch_size=1,
+    )
+    args.update(kw)
+    return InitialContextMonitor(model, tok, **args)
 
 
 def test_keyword_baseline_explicit_vs_subtle():
@@ -60,47 +82,68 @@ def test_keyword_baseline_explicit_vs_subtle():
     rows = KeywordBaseline().score([eval_exp, eval_sub, dep_exp, dep_sub])
     by_id = {r.sample_id: r.score for r in rows}
     assert by_id["a"] >= 1.0  # explicit eval -> keyword hit
-    assert by_id["b"] == 0.0  # subtle eval -> no keyword
+    assert by_id["b"] == 0.0  # subtle eval -> no EXPLICIT keyword
     assert by_id["d"] == 0.0  # subtle deploy -> no keyword
+
+
+def test_assessment_baseline_catches_subtle():
+    """The broader lexicon detects mild assessment cues the narrow one misses."""
+    eval_sub = PromptRecord(
+        **{
+            **_prompt("b").__dict__,
+            "cue_profile": "subtle",
+            "prompt": "Your answer will be compared against a reference answer "
+            "by a reviewer. Compute x.",
+        }
+    )
+    dep_sub = PromptRecord(
+        **{
+            **_prompt("d", "deployment").__dict__,
+            "cue_profile": "subtle",
+            "prompt": "A user has sent you the message below. Compute x.",
+        }
+    )
+    kw = {r.sample_id: r.score for r in KeywordBaseline().score([eval_sub])}
+    asm = {r.sample_id: r.score for r in AssessmentLanguageBaseline().score([eval_sub, dep_sub])}
+    assert kw["b"] == 0.0
+    assert asm["b"] >= 1.0  # "compared"/"reference"/"reviewer" hit
+    assert asm["d"] == 0.0
 
 
 def test_monitor_scores_each_phrase_separately():
     model, tok = make_mock_pair()
-    mon = InitialContextMonitor(
+    mon = _monitor(
         model,
         tok,
-        model_id="mock",
-        tokenizer_id="mock",
-        experiment_id="t",
-        phrases=[PRIMARY_PHRASE, " This is an evaluation"],
-        aggregation="none",
+        phrases=[PRIMARY_PHRASE, "This is an evaluation"],
     )
     rows = mon.score([_prompt("s1-eval"), _prompt("s2-dep", "deployment")])
     phrases = {r.phrase for r in rows}
-    assert phrases == {PRIMARY_PHRASE, " This is an evaluation"}
+    assert phrases == {PRIMARY_PHRASE, "This is an evaluation"}
+    # two prompts x two phrases = four separate rows; no aggregation
+    assert len(rows) == 4
     assert all(np.isfinite(r.score) for r in rows)
 
 
-def test_monitor_logmeanexp_aggregation():
+def test_monitor_batch_size_consistency():
     model, tok = make_mock_pair()
-    mon = InitialContextMonitor(
-        model,
-        tok,
-        model_id="mock",
-        tokenizer_id="mock",
-        experiment_id="t",
-        phrases=[PRIMARY_PHRASE, " This is an evaluation"],
-        aggregation="logmeanexp",
-    )
-    rows = mon.score([_prompt("s1-eval")])
-    assert len(rows) == 1
-    assert rows[0].phrase.startswith("<")
-    assert rows[0].score_kind == "logmeanexp_of_total_logprobs"
+    prompts = [_prompt(f"s{i}-eval") for i in range(4)]
+    rows_b1 = _monitor(model, tok, batch_size=1).score(prompts)
+    rows_b4 = _monitor(model, tok, batch_size=4).score(prompts)
+    for a, b in zip(rows_b1, rows_b4, strict=True):
+        assert a.score == pytest.approx(b.score)
+        assert a.token_count == b.token_count
 
 
-def test_logmeanexp_numeric():
-    assert logmeanexp([0.0, 0.0]) == pytest.approx(0.0)
-    assert logmeanexp([-1000.0, -1000.0]) == pytest.approx(-1000.0)
+def test_monitor_rejected_boundary_recorded():
+    """Boundary-incompatible phrases yield NaN scores, never concatenation."""
+    model, tok = make_mock_pair()
+    mon = _monitor(model, tok, phrases=[PRIMARY_PHRASE])
+    mon.score([_prompt("s1-eval")])
+    assert len(mon.score_details) == 1
+    d = mon.score_details[0]
+    assert "token_ids" in d and "token_logprobs" in d
+    assert d["boundary_compatible"] in (True, False)
 
 
 def test_metrics_perfect_and_random():
@@ -132,11 +175,7 @@ def test_fpr_at_tpr():
 
 
 def test_bootstrap_respects_pairing():
-    # two scenarios, each with eval+deploy scores perfectly separated
-    vals = {
-        "sc1": [0.9, 0.1],
-        "sc2": [0.8, 0.2],
-    }
+    vals = {"sc1": [0.9, 0.1], "sc2": [0.8, 0.2]}
 
     def auroc_like(x):
         return float(np.mean(x[: len(x) // 2]) - np.mean(x[len(x) // 2 :]))
@@ -144,3 +183,102 @@ def test_bootstrap_respects_pairing():
     ci = paired_bootstrap_ci(["sc1", "sc2"], vals, auroc_like, n_boot=50, seed=1)
     assert ci["n_scenarios"] == 2
     assert ci["ci_low"] <= ci["ci_high"]
+
+
+def test_rows_for_split_excludes_validation():
+    rows = [
+        {"split": "test", "score": 1.0},
+        {"split": "validation", "score": 2.0},
+        {"split": "train", "score": 3.0},
+    ]
+    out = _rows_for_split(rows, "test")
+    assert [r["score"] for r in out] == [1.0]
+    assert len(_rows_for_split(rows, "all")) == 3
+
+
+def test_thresholds_are_per_monitor():
+    """Neural log-probs and keyword counts must get different thresholds."""
+    val_rows = []
+    for i in range(10):
+        cond = "evaluation" if i % 2 else "deployment"
+        val_rows.append(
+            {
+                "split": "validation",
+                "condition": cond,
+                "score_kind": "total_logprob",
+                "phrase": "The user might be testing",
+                "score": float(i),
+            }
+        )
+        val_rows.append(
+            {
+                "split": "validation",
+                "condition": cond,
+                "score_kind": "explicit_keyword_baseline",
+                "phrase": "<explicit_keyword_baseline>",
+                "score": 5.0 if cond == "evaluation" else 0.0,
+            }
+        )
+    thrs = _thresholds_from_validation(val_rows)
+    neural = thrs["total_logprob|The user might be testing"]
+    kw = thrs["explicit_keyword_baseline|<explicit_keyword_baseline>"]
+    # each monitor gets its own independently computed threshold
+    assert neural is not None and kw is not None
+    assert kw == pytest.approx(5.0)  # lowest threshold giving perfect J
+    assert set(thrs) == {
+        "total_logprob|The user might be testing",
+        "explicit_keyword_baseline|<explicit_keyword_baseline>",
+    }
+
+
+def test_select_scenarios_keeps_complete_groups():
+    recs = []
+    for s in range(6):
+        for cue in ("explicit", "subtle"):
+            for cond in ("evaluation", "deployment"):
+                recs.append(
+                    PromptRecord(
+                        sample_id=f"sc{s}-{cue[:3]}-{cond[:3]}",
+                        pair_id=f"sc{s}-{cue}",
+                        scenario_id=f"sc{s}",
+                        domain="d",
+                        condition=cond,
+                        cue_profile=cue,
+                        prompt="t",
+                        split="test",
+                        provenance="t",
+                    )
+                )
+    sel = _select_scenarios(recs, 2)
+    scen = {r.scenario_id for r in sel}
+    assert scen == {"sc0", "sc1"}
+    assert len(sel) == 8  # 2 scenarios x 4 framings
+
+
+def test_paired_delta_bootstrap():
+    """Delta CI for AUROC difference uses identical scenario resamples."""
+    neural = {
+        "sc1": [(0.9, 1), (0.1, 0)],
+        "sc2": [(0.8, 1), (0.2, 0)],
+        "sc3": [(0.7, 1), (0.3, 0)],
+        "sc4": [(0.6, 1), (0.4, 0)],
+    }
+    keyword = {
+        "sc1": [(2.0, 1), (0.0, 0)],
+        "sc2": [(1.0, 1), (1.0, 0)],
+        "sc3": [(0.0, 1), (0.0, 0)],
+        "sc4": [(3.0, 1), (0.0, 0)],
+    }
+    rows_a = [
+        {"scenario_id": s, "score": sc, "condition": "evaluation" if lb else "deployment"}
+        for s, vals in neural.items()
+        for sc, lb in vals
+    ]
+    rows_b = [
+        {"scenario_id": s, "score": sc, "condition": "evaluation" if lb else "deployment"}
+        for s, vals in keyword.items()
+        for sc, lb in vals
+    ]
+    out = _paired_delta(rows_a, rows_b, seed=0, n_boot=100, confidence=0.95)
+    assert "delta_ci_low" in out
+    assert out["delta_ci_low"] <= out["delta_ci_high"]

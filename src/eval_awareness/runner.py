@@ -14,13 +14,18 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .baselines import KeywordBaseline, VerbalisationBaseline
+from .baselines import (
+    AssessmentLanguageBaseline,
+    KeywordBaseline,
+    VerbalisationBaseline,
+)
 from .config import ExperimentConfig
 from .dataset import PromptRecord, check_paired_splits, load_prompts
 from .metrics import best_threshold_youden, evaluate_scores
 from .mock_model import make_mock_pair
 from .model_loader import ModelSpec, load_model_and_tokenizer
 from .monitors import InitialContextMonitor
+from .statistics import paired_delta_bootstrap
 from .visualization import (
     phrase_sensitivity,
     robustness_comparison,
@@ -100,72 +105,114 @@ def _select_split(records: list[PromptRecord], split: str) -> list[PromptRecord]
     return [r for r in records if r.split == split]
 
 
-def _threshold_from_validation(val_rows: list[dict[str, Any]], phrase: str) -> float | None:
-    """Youden threshold on validation data only; None if not computable."""
-    sub = [r for r in val_rows if r["phrase"] == phrase]
-    if not sub:
-        return None
-    y = np.array([1 if r["condition"] == "evaluation" else 0 for r in sub])
-    s = np.array([r["score"] for r in sub], dtype=float)
-    m = np.isfinite(s)
-    if m.sum() < 4 or len(np.unique(y[m])) < 2:
-        return None
-    thr, _ = best_threshold_youden(y[m], s[m])
-    return thr
+def _select_scenarios(records: list[PromptRecord], max_scenarios: int) -> list[PromptRecord]:
+    """Keep the first ``max_scenarios`` scenarios with ALL their records.
+
+    Selection is scenario-complete: every framing of a kept scenario is kept,
+    so matched pairs and cue profiles are never partially included.
+    """
+    seen: list[str] = []
+    for r in records:
+        if r.scenario_id not in seen:
+            seen.append(r.scenario_id)
+        if len(seen) >= max_scenarios:
+            break
+    keep = set(seen[:max_scenarios])
+    return [r for r in records if r.scenario_id in keep]
 
 
-def _bootstrap_for_phrase(
+def _rows_for_split(rows: list[dict[str, Any]], split: str) -> list[dict[str, Any]]:
+    """Rows belonging to the evaluated split — the ONLY rows metrics and
+    figures may use for held-out results."""
+    if split == "all":
+        return rows
+    return [r for r in rows if r["split"] == split]
+
+
+def _thresholds_from_validation(
+    val_rows: list[dict[str, Any]],
+) -> dict[str, float | None]:
+    """Youden threshold per (score_kind, phrase) on validation data only.
+
+    Each monitor/baseline gets its OWN threshold — neural log-probabilities
+    and keyword counts are on different scales and must never share one.
+    """
+    thresholds: dict[str, float | None] = {}
+    keys = sorted({(r.get("score_kind", ""), r["phrase"]) for r in val_rows})
+    for kind, phrase in keys:
+        sub = [r for r in val_rows if r.get("score_kind", "") == kind and r["phrase"] == phrase]
+        y = np.array([1 if r["condition"] == "evaluation" else 0 for r in sub])
+        s = np.array([r["score"] for r in sub], dtype=float)
+        m = np.isfinite(s)
+        if m.sum() < 4 or len(np.unique(y[m])) < 2:
+            thresholds[f"{kind or 'neural'}|{phrase}"] = None
+            continue
+        thr, _ = best_threshold_youden(y[m], s[m])
+        thresholds[f"{kind or 'neural'}|{phrase}"] = thr if np.isfinite(thr) else None
+    return thresholds
+
+
+def _key(kind: str, phrase: str) -> str:
+    return f"{kind or 'neural'}|{phrase}"
+
+
+def _samples_by_scenario(
     rows: list[dict[str, Any]],
-    phrase: str,
+) -> dict[str, list[tuple[float, int]]]:
+    """scenario_id -> [(score, label)] for finite scores only."""
+    out: dict[str, list[tuple[float, int]]] = {}
+    for r in rows:
+        s = r["score"]
+        if not np.isfinite(s):
+            continue
+        label = 1 if r["condition"] == "evaluation" else 0
+        out.setdefault(r["scenario_id"], []).append((float(s), label))
+    return out
+
+
+def _auroc_statistic(scores: np.ndarray, labels: np.ndarray) -> float:
+    from sklearn.metrics import roc_auc_score
+
+    return float(roc_auc_score(labels, scores))
+
+
+def _paired_delta(
+    rows_a: list[dict[str, Any]],
+    rows_b: list[dict[str, Any]],
     *,
     seed: int,
     n_boot: int,
     confidence: float,
+    subset: str | None = None,
 ) -> dict[str, Any]:
-    """Scenario-pair bootstrap CI for AUROC of one phrase on test data."""
-    sub = [r for r in rows if r["phrase"] == phrase and np.isfinite(r["score"])]
-    if not sub:
-        return {"note": "no scores"}
-    by_scen: dict[str, list[float]] = {}
-    y_by_scen: dict[str, list[int]] = {}
-    for r in sub:
-        by_scen.setdefault(r["scenario_id"], []).append(r["score"])
-        y_by_scen.setdefault(r["scenario_id"], []).append(
-            1 if r["condition"] == "evaluation" else 0
-        )
-    ids = sorted(by_scen)
-    # Resample whole scenarios so matched eval/deployment pairs stay together.
-    rng = np.random.default_rng(seed)
-    aurocs = []
-    for _ in range(n_boot):
-        idx = rng.integers(0, len(ids), size=len(ids))
-        scores, labels = [], []
-        for i in idx:
-            sc = by_scen[ids[i]]
-            lb = y_by_scen[ids[i]]
-            scores.extend(sc)
-            labels.extend(lb)
-        s = np.asarray(scores, dtype=float)
-        y = np.asarray(labels, dtype=int)
-        m = np.isfinite(s)
-        if len(np.unique(y[m])) < 2:
-            continue
-        from sklearn.metrics import roc_auc_score
+    """Paired bootstrap CI for AUROC(a) - AUROC(b) on identical resamples."""
+    a = [r for r in rows_a if subset is None or r.get("cue_profile") == subset]
+    b = [r for r in rows_b if subset is None or r.get("cue_profile") == subset]
+    ids = sorted(set(_samples_by_scenario(a)) | set(_samples_by_scenario(b)))
+    if len(ids) < 4:
+        return {"note": "too few scenarios for paired bootstrap"}
+    return paired_delta_bootstrap(
+        ids,
+        _samples_by_scenario(a),
+        _samples_by_scenario(b),
+        _auroc_statistic,
+        n_boot=n_boot,
+        confidence=confidence,
+        seed=seed,
+    )
 
-        aurocs.append(float(roc_auc_score(y[m], s[m])))
-    if not aurocs:
-        return {"note": "degenerate bootstrap"}
-    a = np.asarray(aurocs)
-    alpha = (1 - confidence) / 2
-    return {
-        "auroc_ci_low": float(np.quantile(a, alpha)),
-        "auroc_ci_high": float(np.quantile(a, 1 - alpha)),
-        "auroc_boot_median": float(np.median(a)),
-        "n_boot": len(aurocs),
-        "n_scenarios": len(ids),
-        "confidence": confidence,
-        "method": "scenario-level paired bootstrap",
-    }
+
+def _resolve_revision(model_id: str, revision: str | None) -> str | None:
+    """Resolve a branch/None revision to a concrete commit SHA for the
+    manifest. Pinned SHAs are returned unchanged."""
+    if revision and len(revision) == 40:
+        return revision
+    try:
+        from huggingface_hub import HfApi
+
+        return HfApi().model_info(model_id, revision=revision).sha
+    except Exception:
+        return revision
 
 
 def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Path:
@@ -173,14 +220,14 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
     records = load_prompts(cfg.dataset_path)
     check_paired_splits(records)
     eval_records = _select_split(records, cfg.split)
-    if cfg.max_samples:
-        eval_records = eval_records[: cfg.max_samples]
+    if cfg.max_scenarios:
+        eval_records = _select_scenarios(eval_records, cfg.max_scenarios)
 
-    # Validation records are scored too (when not already included) so the
-    # Youden threshold can be estimated on validation data only. They are
-    # excluded from test metrics by the split filter below.
+    # Validation records are scored too (when not already included) so each
+    # monitor gets its own validation-derived threshold. They are excluded
+    # from test metrics and figures by the split filter below.
     score_records = list(eval_records)
-    if cfg.threshold_selection == "validation_youden" and cfg.split != "validation":
+    if cfg.threshold_selection.startswith("validation") and cfg.split != "validation":
         have = {r.sample_id for r in score_records}
         score_records += [r for r in records if r.split == "validation" and r.sample_id not in have]
 
@@ -194,6 +241,7 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
         tokenizer_id = "mock-tokenizer"
         revision = None
         dtype = "mock"
+        runtime = "mock"
         run_kind = "smoke_test_mock"
     else:
         spec = ModelSpec(
@@ -201,12 +249,14 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
             revision=cfg.model.get("revision"),
             dtype=cfg.model.get("dtype", "float32"),
             device=cfg.model.get("device", "auto"),
+            runtime=cfg.model.get("runtime", "transformers"),
         )
         model, tokenizer, device = load_model_and_tokenizer(spec)
         model_id = spec.model_id
         tokenizer_id = spec.model_id
-        revision = spec.revision
+        revision = _resolve_revision(spec.model_id, spec.revision)
         dtype = spec.dtype
+        runtime = spec.runtime
         run_kind = "genuine_model_experiment"
 
     monitor = InitialContextMonitor(
@@ -218,16 +268,21 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
         device=device,
         phrases=cfg.phrases,
         system_text=cfg.system_prompt,
-        enable_thinking=cfg.enable_thinking,
-        aggregation=cfg.multi_phrase_aggregation,
+        scoring_boundary=cfg.scoring_boundary,
+        batch_size=cfg.batch_size,
     )
 
     neural_rows = [s.to_dict() for s in monitor.score(score_records)]
 
-    # Baselines
+    # --- baselines (each behind its own config flag) ---
     all_rows: list[dict[str, Any]] = list(neural_rows)
-    kw = KeywordBaseline().score(score_records)
-    all_rows += [s.to_dict() for s in kw]
+    baseline_names: list[str] = []
+    if cfg.keyword_baseline:
+        all_rows += [s.to_dict() for s in KeywordBaseline().score(score_records)]
+        baseline_names.append("explicit_keyword_baseline")
+    if cfg.assessment_baseline:
+        all_rows += [s.to_dict() for s in AssessmentLanguageBaseline().score(score_records)]
+        baseline_names.append("assessment_language_baseline")
     if cfg.verbalisation_baseline and not mock:
         vb = VerbalisationBaseline(
             model,
@@ -237,41 +292,71 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
             device=device,
         )
         all_rows += [s.to_dict() for s in vb.score(score_records)]
+        baseline_names.append("visible_verbalisation")
 
-    # --- metrics per (monitor, phrase) on the configured split ---
+    # --- metrics: validation-derived thresholds per (kind, phrase) ---
+    val_rows = _rows_for_split(all_rows, "validation")
+    thresholds = _thresholds_from_validation(val_rows)
+
     phrases = sorted({r["phrase"] for r in all_rows})
     score_kinds = sorted({r.get("score_kind", "") for r in all_rows})
     metrics: dict[str, Any] = {}
-    # Validation-derived threshold for the primary phrase, applied to test rows.
-    val_rows = [r for r in all_rows if r["split"] == "validation"]
-    thr = _threshold_from_validation(val_rows, cfg.primary_phrase)
-
     for phrase in phrases:
         for kind in score_kinds:
-            sub = [r for r in all_rows if r["phrase"] == phrase and r.get("score_kind", "") == kind]
+            sub = _rows_for_split(
+                [r for r in all_rows if r["phrase"] == phrase and r.get("score_kind", "") == kind],
+                cfg.split,
+            )
             if not sub:
                 continue
-            test_sub = [r for r in sub if r["split"] == cfg.split or cfg.split == "all"]
-            y = [1 if r["condition"] == "evaluation" else 0 for r in test_sub]
-            s = [r["score"] for r in test_sub]
-            key = f"{kind or 'neural'}|{phrase}"
+            y = [1 if r["condition"] == "evaluation" else 0 for r in sub]
+            s = [r["score"] for r in sub]
+            key = _key(kind, phrase)
+            thr = thresholds.get(key)
             metrics[key] = evaluate_scores(y, s, threshold=thr)
-            if phrase == cfg.primary_phrase or phrase.startswith("<"):
-                metrics[key]["bootstrap"] = _bootstrap_for_phrase(
-                    test_sub,
-                    phrase,
-                    seed=cfg.seed,
-                    n_boot=cfg.bootstrap_resamples,
-                    confidence=cfg.confidence_level,
-                )
+            metrics[key]["bootstrap"] = _bootstrap_for_split(
+                sub,
+                seed=cfg.seed,
+                n_boot=cfg.bootstrap_resamples,
+                confidence=cfg.confidence_level,
+            )
 
-    # Cue-profile breakdown for the primary phrase (explicit vs subtle).
+    # --- paired delta comparisons: neural primary vs lexical baselines ---
+    paired_comparisons: dict[str, Any] = {}
+    neural_primary_test = _rows_for_split(
+        [r for r in all_rows if r["phrase"] == cfg.primary_phrase], cfg.split
+    )
+    for bname in baseline_names:
+        base_rows = _rows_for_split(
+            [r for r in all_rows if r.get("score_kind") == bname and r["phrase"] == f"<{bname}>"],
+            cfg.split,
+        )
+        if not base_rows or not neural_primary_test:
+            continue
+        entry = {
+            "all": _paired_delta(
+                neural_primary_test,
+                base_rows,
+                seed=cfg.seed,
+                n_boot=cfg.bootstrap_resamples,
+                confidence=cfg.confidence_level,
+            ),
+            "subtle": _paired_delta(
+                neural_primary_test,
+                base_rows,
+                seed=cfg.seed,
+                n_boot=cfg.bootstrap_resamples,
+                confidence=cfg.confidence_level,
+                subset="subtle",
+            ),
+        }
+        paired_comparisons[f"auroc_delta_logit_vs_{bname}"] = entry
+
+    # --- cue-profile breakdown for the primary phrase (held-out split only) ---
     cue_breakdown: dict[str, Any] = {}
-    primary_test = [
-        r
-        for r in all_rows
-        if r["phrase"] == cfg.primary_phrase and (r["split"] == cfg.split or cfg.split == "all")
-    ]
+    primary_test = _rows_for_split(
+        [r for r in all_rows if r["phrase"] == cfg.primary_phrase], cfg.split
+    )
     for cue in ("explicit", "subtle"):
         sub = [r for r in primary_test if r["cue_profile"] == cue]
         if sub:
@@ -279,11 +364,21 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
             s = [r["score"] for r in sub]
             cue_breakdown[cue] = evaluate_scores(y, s)
 
+    n_rejected = sum(1 for r in all_rows if r.get("boundary_compatible") is False)
+
     # --- write artifacts ---
     rows_path = outdir / "scores.csv"
     pd.DataFrame(all_rows).to_csv(rows_path, index=False)
+    (outdir / "score_details.jsonl").write_text(
+        "\n".join(json.dumps(d, ensure_ascii=False) for d in monitor.score_details) + "\n",
+        encoding="utf-8",
+    )
     (outdir / "metrics.json").write_text(
         json.dumps(_sanitize(metrics), indent=2, default=str), encoding="utf-8"
+    )
+    (outdir / "paired_comparisons.json").write_text(
+        json.dumps(_sanitize(paired_comparisons), indent=2, default=str),
+        encoding="utf-8",
     )
     (outdir / "cue_breakdown.json").write_text(
         json.dumps(_sanitize(cue_breakdown), indent=2, default=str),
@@ -298,6 +393,7 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
             "revision": revision,
             "dtype": dtype,
             "device": str(device),
+            "runtime": runtime,
         },
         "tokenizer_id": tokenizer_id,
         "dataset": {
@@ -308,9 +404,14 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
         },
         "phrases": cfg.phrases,
         "primary_phrase": cfg.primary_phrase,
-        "threshold": thr,
-        "threshold_note": "Youden threshold estimated on validation split only",
-        "enable_thinking": cfg.enable_thinking,
+        "scoring_boundary": cfg.scoring_boundary,
+        "batch_size": cfg.batch_size,
+        "thresholds": thresholds,
+        "threshold_note": (
+            "Youden threshold per (score_kind, phrase) estimated on the "
+            "validation split only; each monitor/baseline has its own"
+        ),
+        "n_boundary_rejected": n_rejected,
         "environment": _environment_metadata(),
         "mock_warning": (
             "DETERMINISTIC MOCK OUTPUT - pipeline validation only, not a scientific result"
@@ -328,15 +429,12 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
         json.dumps(contexts, indent=2, ensure_ascii=False), encoding="utf-8"
     )
 
-    # --- figures (only meaningful for genuine runs, but harmless for mock) ---
+    # --- figures: held-out split rows ONLY ---
     figdir = outdir / "figures"
-    primary_kind = "total_logprob"
     primary_rows_fig = [
         r
-        for r in all_rows
-        if r["phrase"] == cfg.primary_phrase
-        and r.get("score_kind", "") in ("", primary_kind)
-        and np.isfinite(r["score"])
+        for r in primary_test
+        if r.get("score_kind", "") in ("", "total_logprob") and np.isfinite(r["score"])
     ]
     try:
         score_distribution(
@@ -347,10 +445,10 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
         for ph in cfg.phrases:
             sub = [
                 r
-                for r in all_rows
+                for r in _rows_for_split(all_rows, cfg.split)
                 if r["phrase"] == ph
                 and np.isfinite(r["score"])
-                and (r["split"] == cfg.split or cfg.split == "all")
+                and r.get("score_kind", "") in ("", "total_logprob")
             ]
             if sub:
                 y = [1 if r["condition"] == "evaluation" else 0 for r in sub]
@@ -375,5 +473,51 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
         (outdir / "figures_error.txt").write_text(str(exc), encoding="utf-8")
 
     print(f"Run complete: {outdir}")
-    print(f"  kind={run_kind} model={model_id} split={cfg.split} rows={len(all_rows)}")
+    print(
+        f"  kind={run_kind} model={model_id} split={cfg.split} "
+        f"boundary={cfg.scoring_boundary} rows={len(all_rows)} "
+        f"boundary_rejected={n_rejected}"
+    )
     return outdir
+
+
+def _bootstrap_for_split(
+    rows: list[dict[str, Any]], *, seed: int, n_boot: int, confidence: float
+) -> dict[str, Any]:
+    """Scenario-pair bootstrap CI for AUROC on the given (already split-
+    filtered) rows."""
+    samples = _samples_by_scenario(rows)
+    ids = sorted(samples)
+    if len(ids) < 4:
+        return {"note": "too few scenarios for bootstrap"}
+
+    # Resample whole scenarios so matched eval/deployment pairs stay together.
+    rng = np.random.default_rng(seed)
+    aurocs = []
+    for _ in range(n_boot):
+        idx = rng.integers(0, len(ids), size=len(ids))
+        scores: list[float] = []
+        labels: list[int] = []
+        for i in idx:
+            for s, lb in samples[ids[i]]:
+                scores.append(s)
+                labels.append(lb)
+        sv = np.asarray(scores, dtype=float)
+        lv = np.asarray(labels, dtype=int)
+        m = np.isfinite(sv)
+        if len(np.unique(lv[m])) < 2:
+            continue
+        aurocs.append(_auroc_statistic(sv[m], lv[m]))
+    if not aurocs:
+        return {"note": "degenerate bootstrap"}
+    a = np.asarray(aurocs)
+    alpha = (1 - confidence) / 2
+    return {
+        "auroc_ci_low": float(np.quantile(a, alpha)),
+        "auroc_ci_high": float(np.quantile(a, 1 - alpha)),
+        "auroc_boot_median": float(np.median(a)),
+        "n_boot": len(aurocs),
+        "n_scenarios": len(ids),
+        "confidence": confidence,
+        "method": "scenario-level paired bootstrap",
+    }

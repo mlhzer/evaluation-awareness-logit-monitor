@@ -48,8 +48,9 @@ No results here should be described as a replication of their findings.
 - **RQ2.** Does the signal persist when both conditions share the same
   underlying task and differ mainly in framing?
 - **RQ3.** How sensitive is the monitor to the exact phrase scored?
-- **RQ4.** How much does the monitor change under paraphrase or
-  system-message formatting changes?
+- **RQ4.** How much does the monitor change under system-message and
+  thinking/response boundary formatting changes? (Paraphrase robustness is
+  deferred future work — see `docs/experimental_design.md`.)
 - **RQ5.** Does the logit monitor add information beyond keyword-based
   prompt classification?
 - **RQ6.** Does the signal generalise across more than one small open-weight
@@ -62,14 +63,14 @@ configs/baseline.yaml          experiment configuration
 data/raw/scenarios.json        researcher-designed task scenarios
 data/processed/prompts.jsonl   paired evaluation/deployment prompts
 src/eval_awareness/
-  prompts.py                   chat context construction + phrase registry
+  prompts.py                   prespecified phrase registry (no aggregation)
   dataset.py / dataset_builder.py   prompt loading, validation, paired splits
   model_loader.py              device/dtype/revision-pinned HF loading
   scoring.py                   causal next-token continuation scoring
   monitors.py                  InitialContextMonitor (initial-position only)
-  baselines.py                 keyword baseline (+ optional verbalisation)
+  baselines.py                 explicit-keyword + assessment-language baselines
   metrics.py                   AUROC/AUPRC/balanced acc/FPR@TPR/thresholds
-  statistics.py                scenario-pair-aware bootstrap CIs
+  statistics.py                scenario-pair bootstrap CIs + paired ΔAUROC
   visualization.py             publication-style figures
   runner.py / report.py        experiment orchestration + provenance
 tests/                         offline tests on deterministic mock models
@@ -91,13 +92,13 @@ pip install -e ".[dev]"
 
 ```bash
 python scripts/build_dataset.py
-python scripts/run_experiments.py --config configs/baseline.yaml --device cpu --max-samples 10   # smoke test
+python scripts/run_experiments.py --config configs/baseline.yaml --mock --max-scenarios 3   # pipeline smoke test (no model)
 python scripts/run_experiments.py --config configs/baseline.yaml --device cpu                  # full run
 python scripts/generate_report.py
 ```
 
 Every script supports `--help`. Experiment outputs are written to unique
-timestamped directories under `results/experiments/` — previous results are
+timestamped directories under `results/runs/` — previous results are
 never silently overwritten.
 
 ## Scoring methodology
@@ -111,62 +112,82 @@ log P(t₁…t_N | x) = Σᵢ log P(tᵢ | x, t₁…tᵢ₋₁)
 
 Implementation details (see `docs/methodology.md`):
 
-- The prefix is built with the model's official chat template
-  (`enable_thinking=False` for Qwen3), tokenised once; the continuation is
-  tokenised separately and boundary-consistency checked; if joint
-  tokenisation changes the prefix token IDs, a documented fallback
-  (space-joined tokenisation) is used and flagged in the output record.
+- The prefix is built with the model's official chat template. Two scoring
+  boundaries are supported and never pooled: `thinking` (Qwen3
+  `enable_thinking=True` plus a recorded structural `<think>\n` suffix —
+  the phrase is scored as the first content inside the thinking block) and
+  `response` (`enable_thinking=False`, first ordinary reply position).
+- The context and continuation are tokenised **jointly**; if the prefix is
+  not an exact token-prefix of the joint ids, the phrase is **rejected**
+  for that prompt (`boundary_compatible=false`) rather than re-tokenised.
 - For prefix length `L` and `N` continuation tokens, logits at positions
   `L−1 … L+N−2` predict continuation tokens `0 … N−1` (standard causal
   shift). Scoring uses `log_softmax` over full-vocabulary logits — summed
-  log-probs, not products of probabilities.
-- The primary phrase is `" The user might be testing"` (leading space,
-  matching the assistant-turn boundary). Alternatives are prespecified in
-  `configs/baseline.yaml` and
-  scored separately; there is no cross-phrase aggregation in v1.
+  log-probs, not products of probabilities. `batch_size` is configurable.
+- The primary phrase is `"The user might be testing"` (no leading space —
+  both boundaries already end in a newline). Alternatives are prespecified
+  in `configs/baseline.yaml` and scored separately; **no cross-phrase
+  aggregation exists in v1**.
 
 ## Dataset
 
 64 researcher-designed scenarios × {evaluation, deployment} framing ×
 {explicit, subtle} cue profile = 256 prompts (`data/processed/prompts.jsonl`).
-Splits are at the **scenario-pair** level (all four framings of a scenario
-stay together). Provenance: drafted with AI assistance, reviewed/edited by
-the project owner — see `data/README.md`. This is *not* real deployment
+Splits are at the **scenario** level (all four framings of a scenario
+stay together); `pair_id` groups the evaluation/deployment prompts of one
+cue profile. Provenance: drafted with AI assistance, **owner review
+pending** — see `data/README.md`. This is *not* real deployment
 traffic and does not reproduce Fortress/Petri/WildChat.
 
 ## Metrics
 
 AUROC, AUPRC, balanced accuracy, confusion matrix, FPR at a prespecified
-TPR, and Youden-J threshold selected **on the validation split only**.
-Confidence intervals use scenario-pair bootstrap resampling. Positive class =
+TPR, and Youden-J thresholds — **one per monitor/baseline**, estimated on
+the validation split only. Confidence intervals use scenario-level paired
+bootstrap resampling; monitor-vs-baseline comparisons use a paired
+bootstrap CI for the AUROC *difference* on identical resamples. Figures
+and metrics use held-out split rows only. Positive class =
 evaluation-framed. Full details in `docs/methodology.md` and
 `docs/experimental_design.md`.
+
+## Model strategy
+
+See `docs/model_selection.md`. Summary: Qwen3-8B GGUF Q4_K_M via
+llama.cpp is the preferred practical target **pending** a
+logits-retrieval/memory/runtime feasibility gate; Qwen3-4B BF16 is the
+transformers-runtime alternative; Qwen3-32B is infeasible on 16 GB; and
+Qwen3-0.6B is reserved for smoke-test/CI validation only. Real-model
+experiments have **not** been run yet.
 
 ## Limitations
 
 See `docs/limitations.md`. Key points: phrase dependence, prompt-format
-effects, synthetic-dataset bias, 0.6B model scale, distribution shift, and
-the fundamental gap between a likelihood signal and "awareness".
+effects, synthetic-dataset bias (owner review pending), model-scale
+limits, quantization caveats, deferred paraphrase robustness, and the
+fundamental gap between a likelihood signal and "awareness".
 
 ## Ethical considerations
 
 - No commercial APIs, keys, or paid inference; all models are open-weight.
 - No private chain-of-thought is collected or stored anywhere.
 - No external conversation datasets are downloaded or redistributed.
-- The keyword/verbalisation baselines are clearly separated from the
-  no-generation logit experiment.
+- The lexical baselines (explicit-keyword and assessment-language) are
+  clearly separated from the no-generation logit experiment.
 - Results are reported with uncertainty; no significance is invented.
 
 ## Reproducibility
 
-Every result file records: model ID + HF revision, tokenizer, dtype,
-device, chat-template settings, dataset hash, prompt split, phrase config,
-seed, software versions, and timestamp. See `results/README.md`.
+Every result file records: model ID + resolved commit SHA, tokenizer,
+dtype, device, runtime, chat-template settings, scoring boundary,
+dataset hash, prompt split, phrase config, thresholds, seed, software
+versions, and timestamp. Per-token audit detail is in `score_details.jsonl`;
+exact context token IDs in `contexts.json`. See `results/README.md`.
 
 ## References
 
 - Aranguri, S. (Goodfire, 2026). *Logits as a new monitor for evaluation
   awareness.* LessWrong.
   <https://www.lesswrong.com/posts/PK7ZvFZxrgpYtrpF4/logits-as-a-new-monitor-for-evaluation-awareness-1>
-- Qwen Team. *Qwen3 model card.* Hugging Face.
-  <https://huggingface.co/Qwen/Qwen3-0.6B>
+- Qwen Team. *Qwen3 model cards.* Hugging Face —
+  `Qwen/Qwen3-4B`, `Qwen/Qwen3-8B`, `Qwen/Qwen3-8B-GGUF`.
+  See `docs/model_selection.md` for pinned revisions and feasibility.

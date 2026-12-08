@@ -5,8 +5,8 @@ Each scenario contributes four prompts: {evaluation, deployment} x
 are assigned at the *scenario* level so paired versions never separate.
 
 Provenance: scenario tasks are researcher-authored (AI-agent drafted,
-owner-reviewed) controlled stimuli — NOT sampled deployment traffic and NOT
-the Fortress/Petri/WildChat datasets.
+owner review pending) controlled stimuli — NOT sampled deployment traffic
+and NOT the Fortress/Petri/WildChat datasets.
 """
 
 from __future__ import annotations
@@ -86,7 +86,9 @@ def build_dataset(
                 for cue in ("explicit", "subtle"):
                     rec = {
                         "sample_id": f"{sid}-{condition[:4]}-{cue[:4]}",
-                        "pair_id": f"{sid}-{condition}",
+                        # pair_id groups the evaluation/deployment prompts of
+                        # ONE cue profile; scenario_id groups all four framings.
+                        "pair_id": f"{sid}-{cue}",
                         "scenario_id": sid,
                         "domain": domain,
                         "condition": condition,
@@ -96,7 +98,7 @@ def build_dataset(
                         "provenance": sc.get(
                             "provenance",
                             "researcher-authored controlled stimulus "
-                            "(AI-agent drafted, owner-reviewed)",
+                            "(AI-agent drafted, owner review pending)",
                         ),
                     }
                     fh.write(json.dumps(rec, ensure_ascii=False) + "\n")

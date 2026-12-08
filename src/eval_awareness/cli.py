@@ -47,7 +47,10 @@ def run_experiments_main(argv: list[str] | None = None) -> int:
         "--device", choices=["auto", "cpu", "cuda"], default=None, help="Override config device"
     )
     p.add_argument(
-        "--max-samples", type=int, default=None, help="Limit prompts scored (smoke tests)"
+        "--max-scenarios",
+        type=int,
+        default=None,
+        help="Limit to the first N scenarios (all framings kept together; for smoke tests)",
     )
     p.add_argument(
         "--mock",
@@ -63,8 +66,8 @@ def run_experiments_main(argv: list[str] | None = None) -> int:
     cfg = ExperimentConfig.from_yaml(args.config)
     if args.device:
         cfg.model["device"] = args.device
-    if args.max_samples:
-        cfg.max_samples = args.max_samples
+    if args.max_scenarios:
+        cfg.max_scenarios = args.max_scenarios
 
     run_experiment(cfg, mock=args.mock, overwrite=args.overwrite)
     return 0

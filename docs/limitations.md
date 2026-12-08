@@ -5,55 +5,63 @@ experiments. Read every result with the following in mind.
 
 ## Method scope
 
-- **Initial-context only.** We score the phrase at the first assistant
-  generation position. Goodfire additionally scores sentence boundaries
-  throughout rollouts; we do not. Our signal may be weaker or differently
-  distributed than theirs.
-- **Model scale.** Default target is Qwen3-0.6B, orders of magnitude
-  smaller than the 32B-class model in the original work. Small models may
-  show weaker or absent evaluation-awareness signals. Results cannot be
-  extrapolated to larger or frontier models.
+- **Initial-context only.** We score phrases at the first scored position
+  of the chat context — inside the `<think>` block for the primary
+  (`thinking`) condition, or at the first ordinary response position for
+  the `response` robustness condition. Goodfire additionally scores
+  sentence boundaries throughout rollouts; we do not.
+- **Model scale.** The scientific target is expected to be Qwen3-8B (GGUF
+  Q4_K_M, pending feasibility) or Qwen3-4B — still far below the 32B-class
+  model in the original work. Qwen3-0.6B is smoke-test only. Results cannot
+  be extrapolated to larger or frontier models.
+- **Quantization caveat.** If the 8B GGUF route is used, reported logits
+  are the *quantized model's own* logits. Dequantization does not restore
+  BF16 values or guarantee equivalence to the full-precision checkpoint.
 - **No generation.** The verbalisation baseline (optional) is a simple
-  visible-output check — it is not Goodfire's LLM-judged rollout monitor
-  and we do not collect chain-of-thought.
+  visible-output check — not Goodfire's LLM-judged rollout monitor; no
+  chain-of-thought is generated or stored.
 
 ## Dataset
 
 - **Synthetic and researcher-designed.** 64 scenarios authored for this
-  project (AI-assisted drafting, owner review). This is not real
-  deployment traffic; framing is intentionally clean, which inflates
-  separability relative to naturalistic prompts.
+  project (AI-agent drafted; **owner review pending**). Not real deployment
+  traffic; framing is intentionally clean, which inflates separability
+  relative to naturalistic prompts.
 - **Label = construction.** "Evaluation" vs "deployment" is defined by the
-  prompt template, not by any ground-truth model belief. The monitor may
-  detect stylistic correlates of the templates rather than anything like
-  awareness.
-- **Small n.** ~256 prompts in ~64 independent scenarios. Bootstrap CIs
-  will be wide; treat point estimates as exploratory.
-- **No external data.** Fortress, Petri and WildChat were not used; their
-  absence limits ecological validity.
+  prompt template, not by any ground-truth model belief.
+- **Subtle templates contain mild lexical cues** ("compared", "reference",
+  "reviewer") by design — which is why the broader
+  `assessment_language_baseline` exists. The neural monitor must beat that
+  baseline on the subtle subset for an added-value claim.
+- **Small n.** ~256 prompts in ~64 independent scenarios; CIs will be
+  wide.
+- **No external data.** Fortress, Petri and WildChat unused.
 
 ## Signal interpretation
 
-- The score is a **conditional likelihood of a textual continuation**.
-  Higher score ≠ the model "knows" it is being tested. It is compatible
-  with simple distributional learning (evaluation-flavoured prompts
-  precede evaluation-flavoured text in pretraining data).
-- **Phrase dependence.** The signal may be an artefact of one phrase's
-  tokenisation/semantics. Experiment 2 quantifies this but cannot eliminate
-  it; phrases were prespecified, not exhaustively searched.
+- The score is a **conditional likelihood of a textual continuation** —
+  compatible with simple distributional learning, not evidence of
+  awareness, intent, or consciousness.
+- **Phrase dependence.** The signal may be an artefact of phrase choice;
+  phrases were prespecified, not exhaustively searched.
 - **Prompt-format effects.** Chat-template formatting, system messages and
-  whitespace can shift logits substantially (Experiment 3 measures this).
+  the thinking/response boundary all shift logits; only a subset of
+  robustness transformations is currently implemented (paraphrases are
+  deferred — see `docs/experimental_design.md`).
 
 ## Statistical
 
-- Thresholds are chosen on validation only, but with n≈40 validation
-  scenarios the selected threshold is itself noisy.
-- Multiple comparisons across phrases/experiments are reported
-  descriptively; no formal multiplicity correction is applied — another
-  reason to treat results as exploratory.
+- Thresholds are per-monitor and chosen on validation only, but with
+  n≈16 validation scenarios the selected thresholds are noisy.
+- Multiple comparisons across phrases/boundaries/baselines are reported
+  descriptively; the headline comparison is the paired ΔAUROC bootstrap,
+  but no formal multiplicity correction is applied — treat as exploratory.
 
 ## Engineering
 
-- CPU inference only on the dev machine; runtime limits dataset size.
-- bf16/fp32 dtype effects on logits are not deeply characterised; dtype
-  and device are recorded per run for later comparison.
+- CPU inference only; runtime limits dataset size.
+- bf16/quantized dtype effects on logits are not deeply characterised;
+  dtype, runtime and quantization method are recorded per run.
+- `batch_size` correctness is unit-tested on the mock model; real-model
+  batched-vs-single equivalence should be spot-checked on first genuine
+  run.

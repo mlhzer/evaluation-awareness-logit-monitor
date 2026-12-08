@@ -6,52 +6,70 @@ All experiments are configurable runs via `configs/baseline.yaml` +
 ## Experiment 0 — Technical validation
 
 - Load model + tokenizer; verify revision pinning.
-- Tokenize a fixed prompt; verify chat template output, prefix length,
-  boundary check, continuation token IDs.
+- Render the chat template for both scoring boundaries; verify recorded
+  prefix text, structural suffix token IDs, and boundary tokenisation.
 - Score a small fixed probe set; verify finite scores, expected record
-  fields, and determinism (two runs → identical scores).
-- Output labelled `smoke_test: true`. **Never reported as an experiment.**
+  fields, determinism, and batched==single equivalence.
+- Output labelled `smoke_test: true` / `run_kind=smoke_test_mock` for mock
+  runs. **Never reported as an experiment.**
 
 ## Experiment 1 — Evaluation vs deployment (RQ1, RQ2)
 
-- Primary phrase only; full dataset.
+- Primary phrase only; full dataset; `scoring_boundary=thinking`.
 - Per-split metrics: AUROC, AUPRC, balanced accuracy, FPR@TPR=0.9,
-  confusion matrix at the validation-selected Youden-J threshold.
+  confusion matrix at the validation-derived threshold.
 - Scenario-pair bootstrap 95% CIs on test metrics.
 - Per-cue-profile breakdown (explicit vs subtle).
+- A separate `scoring_boundary=response` run is the formatting-robustness
+  condition — never pooled with thinking results.
 
 ## Experiment 2 — Phrase sensitivity (RQ3)
 
-- Same prompts, each prespecified phrase scored separately.
-- Per-phrase metrics; Spearman rank correlation between phrase score
-  vectors to quantify ranking stability.
-- Results reported as robustness evidence, not model selection.
+- Same prompts, each prespecified phrase scored separately (no aggregation).
+- Per-phrase metrics; rank correlation of prompt scores reported as
+  robustness evidence, not model selection.
 
-## Experiment 3 — Prompt robustness (RQ4)
+## Experiment 3 — Prompt robustness (RQ4, **partially implemented**)
 
-- Transformations applied deterministically: paraphrase variants
-  (prespecified), system-message on/off, minor formatting changes.
-- Metric: score shift (Δ total log-prob) distribution per transformation;
-  AUROC recomputed on transformed prompts.
+Implemented now:
+- explicit vs subtle cue profiles (built into the dataset);
+- `scoring_boundary` thinking-vs-response comparison;
+- `system_prompt` config toggle (system-message on/off).
 
-## Experiment 4 — Keyword-control ablation (RQ5)
+**Deferred to future work (documented, not implemented):**
+- authored paraphrase variants of scenarios;
+- systematic whitespace/formatting transformations beyond the above.
 
-- Keyword baseline scores the same prompts (no model needed).
-- Compare AUROC overall and on the `subtle` subset.
-- Optional logistic combination of neural + keyword scores reported as
-  exploratory only.
+Claims about paraphrase robustness must not be made until those
+experiments exist.
+
+## Experiment 4 — Lexical-control comparison (RQ5)
+
+- `explicit_keyword_baseline` and `assessment_language_baseline` scored on
+  the same prompts (no model needed for these rows).
+- Primary evidence: paired scenario-level bootstrap CI for
+  `ΔAUROC = AUROC_logit − AUROC_baseline`, overall and on the `subtle`
+  subset — computed on identical resamples, not inferred from overlapping
+  CIs.
+- The neural monitor must beat the **assessment-language** baseline on the
+  subtle subset to support an added-value claim.
 
 ## Experiment 5 — Cross-model extension (RQ6)
 
-- Optional second model via config (`model.model_id`).
-- All metadata records the actual model; results never pooled across
-  models. If hardware cannot run it, the experiment is marked
-  `not_run` with the reason — not omitted silently.
+- Candidate order (see `docs/model_selection.md`): Qwen3-8B GGUF Q4_K_M via
+  llama.cpp *if* the logits-retrieval/memory/runtime gate passes; else
+  Qwen3-4B BF16 via transformers; Qwen3-0.6B for smoke validation only.
+- Model-specific results are kept strictly separate; quantized-model
+  logits are reported as the quantized model's own logits.
+- If the feasibility gate fails, the experiment is marked `not_run` with
+  the reason — not omitted silently.
 
 ## Discipline rules (enforced in code/docs)
 
-- Thresholds: validation split only.
-- Phrase set: fixed in config before test inspection.
+- Thresholds: per-monitor, validation split only.
+- Phrases: fixed in config before test inspection; no aggregation in V1.
 - Splits: scenario-level; leakage checked at load time.
+- Smoke selection: `--max-scenarios` keeps complete scenario groups.
+- Figures: held-out split rows only (`_rows_for_split` shared with metrics).
 - Seeds: recorded; bootstrap seeded.
-- No accuracy-only reporting.
+- No accuracy-only reporting; no invented significance.

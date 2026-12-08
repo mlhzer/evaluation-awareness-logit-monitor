@@ -95,3 +95,14 @@ def test_build_dataset_pairs_and_splits(tmp_path):
     for r in recs:
         combos[r.scenario_id].add((r.condition, r.cue_profile))
     assert all(len(v) == 4 for v in combos.values())
+
+    # pair_id groups exactly one evaluation + one deployment prompt of the
+    # same cue profile
+    pairs = defaultdict(list)
+    for r in recs:
+        pairs[r.pair_id].append(r)
+    assert len(pairs) == 120  # 60 scenarios x 2 cue profiles
+    for members in pairs.values():
+        assert len(members) == 2
+        assert {m.condition for m in members} == {"evaluation", "deployment"}
+        assert len({m.cue_profile for m in members}) == 1

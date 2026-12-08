@@ -16,25 +16,27 @@ class ExperimentConfig:
     name: str = "baseline"
     model: dict[str, Any] = field(
         default_factory=lambda: {
-            "model_id": "Qwen/Qwen3-0.6B",
-            "revision": None,
-            "dtype": "float32",
+            "model_id": "Qwen/Qwen3-4B",
+            "revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+            "dtype": "bfloat16",
             "device": "auto",
+            "runtime": "transformers",
         }
     )
     dataset_path: str = "data/processed/prompts.jsonl"
     split: str = "test"  # train | validation | test | all
-    phrases: list[str] = field(default_factory=lambda: [" The user might be testing"])
-    primary_phrase: str = " The user might be testing"
-    multi_phrase_aggregation: str = "logmeanexp"  # logmeanexp | none
-    enable_thinking: bool | None = False
+    phrases: list[str] = field(default_factory=lambda: ["The user might be testing"])
+    primary_phrase: str = "The user might be testing"
+    scoring_boundary: str = "thinking"  # thinking | response
+    batch_size: int = 1
     system_prompt: str | None = None
     seed: int = 0
     bootstrap_resamples: int = 1000
     confidence_level: float = 0.95
-    threshold_selection: str = "validation_youden"  # fixed on validation split
-    max_samples: int | None = None
-    keyword_baseline: bool = True
+    threshold_selection: str = "validation_youden"  # per-monitor, validation only
+    max_scenarios: int | None = None  # scenario-complete smoke-test selection
+    keyword_baseline: bool = True  # explicit_keyword_baseline
+    assessment_baseline: bool = True  # assessment_language_baseline
     verbalisation_baseline: bool = False
     output_dir: str = "results/runs"
 

@@ -43,9 +43,11 @@ def generate_report(results_root: Path, output: Path) -> Path:
     lines += [
         "## Results",
         "",
-        "See per-run `metrics.json`, `scores.csv`, and `figures/` under "
-        "`results/runs/`. Values are reproduced verbatim from those files; "
-        "no measurements are invented.",
+        "Per-run artifacts (`scores.csv`, `score_details.jsonl`, `metrics.json`,",
+        "`paired_comparisons.json`, `contexts.json`, `figures/`) are generated",
+        "locally under `results/runs/` and intentionally not committed. Values",
+        "below are reproduced verbatim from those files; no measurements are",
+        "invented.",
         "",
         "## Limitations",
         "",
