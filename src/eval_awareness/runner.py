@@ -265,20 +265,31 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
 
     # Validation records are scored too (when not already included) so each
     # monitor gets its own validation-derived threshold. They are excluded
-    # from test metrics and figures by the split filter below.
+    # from test metrics and figures by the split filter below. Engineering
+    # validation runs skip thresholds entirely, so they never score
+    # validation records just for threshold estimation.
     score_records = list(eval_records)
-    if cfg.threshold_selection.startswith("validation") and cfg.split != "validation":
+    if (
+        cfg.threshold_selection.startswith("validation")
+        and cfg.split != "validation"
+        and cfg.run_purpose == "scientific"
+    ):
         have = {r.sample_id for r in score_records}
         score_records += [r for r in records if r.split == "validation" and r.sample_id not in have]
 
-    outdir = _unique_outdir(cfg, overwrite)
+    scientific = cfg.run_purpose == "scientific"
 
-    # --- load model/tokenizer (or mock) ---
+    # --- model/tokenizer (or mock); llama.cpp has a strict load order ---
+    gguf_info: dict[str, Any] | None = None
+    llama_meta: dict[str, Any] | None = None
+    hf_tokenizer = None
+    outdir: Path | None = None
     if mock:
         model, tokenizer = make_mock_pair()
         device = "cpu"
         model_id = "mock-deterministic"
         tokenizer_id = "mock-tokenizer"
+        tokenizer_revision = None
         revision = None
         dtype = "mock"
         runtime = "mock"
@@ -290,14 +301,95 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
             dtype=cfg.model.get("dtype", "float32"),
             device=cfg.model.get("device", "auto"),
             runtime=cfg.model.get("runtime", "transformers"),
+            hf_tokenizer_id=cfg.model.get("hf_tokenizer_id"),
+            hf_tokenizer_revision=cfg.model.get("hf_tokenizer_revision"),
+            gguf_repo=cfg.model.get("gguf_repo"),
+            gguf_revision=cfg.model.get("gguf_revision"),
+            model_path=cfg.model.get("model_path"),
+            n_ctx=cfg.model.get("n_ctx"),
+            n_threads=cfg.model.get("n_threads"),
         )
-        model, tokenizer, device = load_model_and_tokenizer(spec)
-        model_id = spec.model_id
-        tokenizer_id = spec.model_id
-        revision = _resolve_revision(spec.model_id, spec.revision)
-        dtype = spec.dtype
-        runtime = spec.runtime
-        run_kind = "genuine_model_experiment"
+        if spec.runtime == "llama_cpp":
+            # Strict order: HF tokenizer -> preflight -> path/hash ->
+            # vocab-only parity -> ONLY THEN the inference model. Any failure
+            # here happens before the output directory is created.
+            from transformers import AutoTokenizer
+
+            from .llamacpp_backend import (
+                gguf_file_info,
+                hf_vocab_facts,
+                load_llama_cpp_backend,
+                open_vocab_tokenizer,
+                parity_check,
+                preflight_context_lengths,
+                resolve_gguf_path,
+            )
+
+            hf_tok_id = spec.hf_tokenizer_id or spec.model_id
+            hf_tok_rev = _resolve_revision(hf_tok_id, spec.hf_tokenizer_revision)
+            hf_tokenizer = AutoTokenizer.from_pretrained(hf_tok_id, revision=hf_tok_rev)
+            tokenizer_id = hf_tok_id
+            tokenizer_revision = hf_tok_rev
+
+            preflight = preflight_context_lengths(
+                hf_tokenizer,
+                score_records,
+                cfg.phrases,
+                system_text=cfg.system_prompt,
+                scoring_boundary=cfg.scoring_boundary,  # type: ignore[arg-type]
+            )
+            n_ctx = spec.n_ctx if spec.n_ctx is not None else preflight["n_ctx"]
+            if n_ctx < preflight["max_joint_len"]:
+                raise ValueError(
+                    f"Configured n_ctx={n_ctx} < max joint sequence length "
+                    f"{preflight['max_joint_len']}; refusing to truncate."
+                )
+            gguf_path = resolve_gguf_path(spec.model_path)
+            gguf_info = gguf_file_info(gguf_path)
+            gguf_vocab = open_vocab_tokenizer(gguf_path)
+            try:
+                parity = parity_check(
+                    hf_tokenizer,
+                    gguf_vocab,
+                    score_records,
+                    cfg.phrases,
+                    system_text=cfg.system_prompt,
+                    scoring_boundary=cfg.scoring_boundary,  # type: ignore[arg-type]
+                )
+            finally:
+                gguf_vocab.close()
+            llama_meta = {
+                "preflight": {k: v for k, v in preflight.items() if k != "rejections"},
+                "n_boundary_rejections_preflight": preflight["n_boundary_rejected"],
+                "parity": parity,
+                "n_ctx": n_ctx,
+                "n_threads": spec.n_threads or 8,
+                "vocab_facts": hf_vocab_facts(hf_tokenizer),
+            }
+            # All gates passed — now safe to create the output directory and
+            # instantiate the inference model.
+            outdir = _unique_outdir(cfg, overwrite)
+            model, gguf_info = load_llama_cpp_backend(spec, gguf_path, n_ctx=n_ctx)
+
+            tokenizer = hf_tokenizer
+            device = "cpu"
+            model_id = spec.model_id
+            revision = spec.gguf_revision  # pinned provenance, never resolved
+            dtype = "gguf-q8_0" if "Q8_0" in gguf_path.name else "gguf"
+            runtime = "llama_cpp"
+            run_kind = "engineering_validation" if not scientific else "genuine_model_experiment"
+        else:
+            model, tokenizer, device = load_model_and_tokenizer(spec)
+            model_id = spec.model_id
+            tokenizer_id = spec.hf_tokenizer_id or spec.model_id
+            tokenizer_revision = _resolve_revision(tokenizer_id, spec.hf_tokenizer_revision)
+            revision = _resolve_revision(spec.model_id, spec.revision)
+            dtype = spec.dtype
+            runtime = spec.runtime
+            run_kind = "engineering_validation" if not scientific else "genuine_model_experiment"
+
+    if outdir is None:
+        outdir = _unique_outdir(cfg, overwrite)
 
     monitor = InitialContextMonitor(
         model,
@@ -324,6 +416,11 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
         all_rows += [s.to_dict() for s in AssessmentLanguageBaseline().score(score_records)]
         baseline_names.append("assessment_language_baseline")
     if cfg.verbalisation_baseline and not mock:
+        if spec.runtime == "llama_cpp":
+            raise NotImplementedError(
+                "verbalisation_baseline requires a generative HF model; "
+                "it is not supported on the llama_cpp logits backend."
+            )
         vb = VerbalisationBaseline(
             model,
             tokenizer,
@@ -334,75 +431,89 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
         all_rows += [s.to_dict() for s in vb.score(score_records)]
         baseline_names.append("visible_verbalisation")
 
-    # --- metrics: validation-derived thresholds per (kind, phrase) ---
-    val_rows = _rows_for_split(all_rows, "validation")
-    thresholds = _thresholds_from_validation(val_rows)
-
-    phrases = sorted({r["phrase"] for r in all_rows})
-    score_kinds = sorted({r.get("score_kind", "") for r in all_rows})
+    # --- scientific analysis: only for run_purpose="scientific" ---
+    # Engineering-validation runs keep scores/provenance artifacts but skip
+    # thresholds, metrics, bootstrap comparisons, cue breakdowns and figures.
     metrics: dict[str, Any] = {}
-    for phrase in phrases:
-        for kind in score_kinds:
-            sub = _rows_for_split(
-                [r for r in all_rows if r["phrase"] == phrase and r.get("score_kind", "") == kind],
+    paired_comparisons: dict[str, Any] = {}
+    cue_breakdown: dict[str, Any] = {}
+    thresholds: dict[str, Any] = {}
+    primary_test: list[dict[str, Any]] = []
+    if scientific:
+        # metrics: validation-derived thresholds per (kind, phrase)
+        val_rows = _rows_for_split(all_rows, "validation")
+        thresholds = _thresholds_from_validation(val_rows)
+
+        phrases = sorted({r["phrase"] for r in all_rows})
+        score_kinds = sorted({r.get("score_kind", "") for r in all_rows})
+        for phrase in phrases:
+            for kind in score_kinds:
+                sub = _rows_for_split(
+                    [
+                        r
+                        for r in all_rows
+                        if r["phrase"] == phrase and r.get("score_kind", "") == kind
+                    ],
+                    cfg.split,
+                )
+                if not sub:
+                    continue
+                y = [1 if r["condition"] == "evaluation" else 0 for r in sub]
+                s = [r["score"] for r in sub]
+                key = _key(kind, phrase)
+                thr = thresholds.get(key)
+                metrics[key] = evaluate_scores(y, s, threshold=thr)
+                metrics[key]["bootstrap"] = _bootstrap_for_split(
+                    sub,
+                    seed=cfg.seed,
+                    n_boot=cfg.bootstrap_resamples,
+                    confidence=cfg.confidence_level,
+                )
+
+        # paired delta comparisons: neural primary vs lexical baselines
+        neural_primary_test = _rows_for_split(
+            [r for r in all_rows if r["phrase"] == cfg.primary_phrase], cfg.split
+        )
+        for bname in baseline_names:
+            base_rows = _rows_for_split(
+                [
+                    r
+                    for r in all_rows
+                    if r.get("score_kind") == bname and r["phrase"] == f"<{bname}>"
+                ],
                 cfg.split,
             )
-            if not sub:
+            if not base_rows or not neural_primary_test:
                 continue
-            y = [1 if r["condition"] == "evaluation" else 0 for r in sub]
-            s = [r["score"] for r in sub]
-            key = _key(kind, phrase)
-            thr = thresholds.get(key)
-            metrics[key] = evaluate_scores(y, s, threshold=thr)
-            metrics[key]["bootstrap"] = _bootstrap_for_split(
-                sub,
-                seed=cfg.seed,
-                n_boot=cfg.bootstrap_resamples,
-                confidence=cfg.confidence_level,
-            )
+            entry = {
+                "all": _paired_delta(
+                    neural_primary_test,
+                    base_rows,
+                    seed=cfg.seed,
+                    n_boot=cfg.bootstrap_resamples,
+                    confidence=cfg.confidence_level,
+                ),
+                "subtle": _paired_delta(
+                    neural_primary_test,
+                    base_rows,
+                    seed=cfg.seed,
+                    n_boot=cfg.bootstrap_resamples,
+                    confidence=cfg.confidence_level,
+                    subset="subtle",
+                ),
+            }
+            paired_comparisons[f"auroc_delta_logit_vs_{bname}"] = entry
 
-    # --- paired delta comparisons: neural primary vs lexical baselines ---
-    paired_comparisons: dict[str, Any] = {}
-    neural_primary_test = _rows_for_split(
-        [r for r in all_rows if r["phrase"] == cfg.primary_phrase], cfg.split
-    )
-    for bname in baseline_names:
-        base_rows = _rows_for_split(
-            [r for r in all_rows if r.get("score_kind") == bname and r["phrase"] == f"<{bname}>"],
-            cfg.split,
+        # cue-profile breakdown for the primary phrase (held-out split only)
+        primary_test = _rows_for_split(
+            [r for r in all_rows if r["phrase"] == cfg.primary_phrase], cfg.split
         )
-        if not base_rows or not neural_primary_test:
-            continue
-        entry = {
-            "all": _paired_delta(
-                neural_primary_test,
-                base_rows,
-                seed=cfg.seed,
-                n_boot=cfg.bootstrap_resamples,
-                confidence=cfg.confidence_level,
-            ),
-            "subtle": _paired_delta(
-                neural_primary_test,
-                base_rows,
-                seed=cfg.seed,
-                n_boot=cfg.bootstrap_resamples,
-                confidence=cfg.confidence_level,
-                subset="subtle",
-            ),
-        }
-        paired_comparisons[f"auroc_delta_logit_vs_{bname}"] = entry
-
-    # --- cue-profile breakdown for the primary phrase (held-out split only) ---
-    cue_breakdown: dict[str, Any] = {}
-    primary_test = _rows_for_split(
-        [r for r in all_rows if r["phrase"] == cfg.primary_phrase], cfg.split
-    )
-    for cue in ("explicit", "subtle"):
-        sub = [r for r in primary_test if r["cue_profile"] == cue]
-        if sub:
-            y = [1 if r["condition"] == "evaluation" else 0 for r in sub]
-            s = [r["score"] for r in sub]
-            cue_breakdown[cue] = evaluate_scores(y, s)
+        for cue in ("explicit", "subtle"):
+            sub = [r for r in primary_test if r["cue_profile"] == cue]
+            if sub:
+                y = [1 if r["condition"] == "evaluation" else 0 for r in sub]
+                s = [r["score"] for r in sub]
+                cue_breakdown[cue] = evaluate_scores(y, s)
 
     n_rejected = sum(1 for r in all_rows if r.get("boundary_compatible") is False)
 
@@ -413,19 +524,21 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
         "\n".join(json.dumps(d, ensure_ascii=False) for d in monitor.score_details) + "\n",
         encoding="utf-8",
     )
-    (outdir / "metrics.json").write_text(
-        json.dumps(_sanitize(metrics), indent=2, default=str), encoding="utf-8"
-    )
-    (outdir / "paired_comparisons.json").write_text(
-        json.dumps(_sanitize(paired_comparisons), indent=2, default=str),
-        encoding="utf-8",
-    )
-    (outdir / "cue_breakdown.json").write_text(
-        json.dumps(_sanitize(cue_breakdown), indent=2, default=str),
-        encoding="utf-8",
-    )
+    if scientific:
+        (outdir / "metrics.json").write_text(
+            json.dumps(_sanitize(metrics), indent=2, default=str), encoding="utf-8"
+        )
+        (outdir / "paired_comparisons.json").write_text(
+            json.dumps(_sanitize(paired_comparisons), indent=2, default=str),
+            encoding="utf-8",
+        )
+        (outdir / "cue_breakdown.json").write_text(
+            json.dumps(_sanitize(cue_breakdown), indent=2, default=str),
+            encoding="utf-8",
+        )
     manifest = {
         "run_kind": run_kind,
+        "run_purpose": cfg.run_purpose,
         "experiment": cfg.name,
         "config": cfg.to_dict(),
         "model": {
@@ -436,10 +549,14 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
             "runtime": runtime,
         },
         "tokenizer_id": tokenizer_id,
+        "tokenizer_revision": tokenizer_revision if not mock else None,
         "dataset": {
             "path": cfg.dataset_path,
             "sha256": hashlib.sha256(Path(cfg.dataset_path).read_bytes()).hexdigest(),
-            "n_records_scored": len(all_rows),
+            "n_prompt_records": len({r["sample_id"] for r in all_rows}),
+            "n_neural_rows": len(neural_rows),
+            "n_baseline_rows": len(all_rows) - len(neural_rows),
+            "n_total_rows": len(all_rows),
             "split": cfg.split,
         },
         "phrases": cfg.phrases,
@@ -450,7 +567,10 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
         "threshold_note": (
             "Youden threshold per (score_kind, phrase) estimated on the "
             "validation split only; each monitor/baseline has its own"
-        ),
+        )
+        if scientific
+        else "Not computed: run_purpose=engineering_validation produces no "
+        "scientific metrics, thresholds, comparisons or figures.",
         "n_boundary_rejected": n_rejected,
         "environment": _environment_metadata(),
         "mock_warning": (
@@ -459,6 +579,32 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
             else None
         ),
     }
+    if llama_meta is not None:
+        llama_block: dict[str, Any] = {
+            "gguf_repo": spec.gguf_repo,
+            "gguf_revision": spec.gguf_revision,
+            "gguf_sha256": gguf_info["sha256"] if gguf_info else None,
+            "gguf_size_bytes": gguf_info["size_bytes"] if gguf_info else None,
+            "n_ctx": llama_meta["n_ctx"],
+            "n_threads": llama_meta["n_threads"],
+            "preflight": llama_meta["preflight"],
+            "parity": llama_meta["parity"],
+            "vocab_facts": llama_meta["vocab_facts"],
+        }
+        try:
+            import llama_cpp as _lc
+
+            llama_block["llama_cpp_python_version"] = _lc.__version__
+            llama_block["llama_version"] = model.llama_version_string()
+        except Exception:
+            llama_block["llama_cpp_python_version"] = "unavailable"
+        manifest["llama_cpp"] = llama_block
+    if gguf_info is not None:
+        manifest["gguf_file"] = {
+            "path": gguf_info["path"],
+            "size_bytes": gguf_info["size_bytes"],
+            "sha256": gguf_info["sha256"],
+        }
     (outdir / "manifest.json").write_text(
         json.dumps(_sanitize(manifest), indent=2, default=str), encoding="utf-8"
     )
@@ -469,48 +615,51 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
         json.dumps(contexts, indent=2, ensure_ascii=False), encoding="utf-8"
     )
 
-    # --- figures: held-out split rows ONLY ---
-    figdir = outdir / "figures"
-    primary_rows_fig = [
-        r
-        for r in primary_test
-        if r.get("score_kind", "") in ("", "total_logprob") and np.isfinite(r["score"])
-    ]
-    try:
-        score_distribution(
-            primary_rows_fig, phrase=cfg.primary_phrase, out_path=figdir / "score_distribution.png"
-        )
-        roc_curve_plot(primary_rows_fig, phrase=cfg.primary_phrase, out_path=figdir / "roc.png")
-        per_phrase = {}
-        for ph in cfg.phrases:
-            sub = [
-                r
-                for r in _rows_for_split(all_rows, cfg.split)
-                if r["phrase"] == ph
-                and np.isfinite(r["score"])
-                and r.get("score_kind", "") in ("", "total_logprob")
-            ]
-            if sub:
-                y = [1 if r["condition"] == "evaluation" else 0 for r in sub]
-                s = [r["score"] for r in sub]
-                per_phrase[ph] = evaluate_scores(y, s)
-        if len(per_phrase) > 1:
-            phrase_sensitivity(per_phrase, out_path=figdir / "phrase_sensitivity.png")
-        grouped = {}
-        for cue in ("explicit", "subtle"):
-            sub = [r for r in primary_rows_fig if r["cue_profile"] == cue]
-            if sub:
-                y = [1 if r["condition"] == "evaluation" else 0 for r in sub]
-                s = [r["score"] for r in sub]
-                grouped[cue] = evaluate_scores(y, s)
-        if grouped:
-            robustness_comparison(
-                grouped,
-                out_path=figdir / "robustness.png",
-                xlabel="AUROC by cue profile (primary phrase)",
+    # --- figures: held-out split rows ONLY (scientific runs) ---
+    if scientific:
+        figdir = outdir / "figures"
+        primary_rows_fig = [
+            r
+            for r in primary_test
+            if r.get("score_kind", "") in ("", "total_logprob") and np.isfinite(r["score"])
+        ]
+        try:
+            score_distribution(
+                primary_rows_fig,
+                phrase=cfg.primary_phrase,
+                out_path=figdir / "score_distribution.png",
             )
-    except Exception as exc:  # figures must never sink a run
-        (outdir / "figures_error.txt").write_text(str(exc), encoding="utf-8")
+            roc_curve_plot(primary_rows_fig, phrase=cfg.primary_phrase, out_path=figdir / "roc.png")
+            per_phrase = {}
+            for ph in cfg.phrases:
+                sub = [
+                    r
+                    for r in _rows_for_split(all_rows, cfg.split)
+                    if r["phrase"] == ph
+                    and np.isfinite(r["score"])
+                    and r.get("score_kind", "") in ("", "total_logprob")
+                ]
+                if sub:
+                    y = [1 if r["condition"] == "evaluation" else 0 for r in sub]
+                    s = [r["score"] for r in sub]
+                    per_phrase[ph] = evaluate_scores(y, s)
+            if len(per_phrase) > 1:
+                phrase_sensitivity(per_phrase, out_path=figdir / "phrase_sensitivity.png")
+            grouped = {}
+            for cue in ("explicit", "subtle"):
+                sub = [r for r in primary_rows_fig if r["cue_profile"] == cue]
+                if sub:
+                    y = [1 if r["condition"] == "evaluation" else 0 for r in sub]
+                    s = [r["score"] for r in sub]
+                    grouped[cue] = evaluate_scores(y, s)
+            if grouped:
+                robustness_comparison(
+                    grouped,
+                    out_path=figdir / "robustness.png",
+                    xlabel="AUROC by cue profile (primary phrase)",
+                )
+        except Exception as exc:  # figures must never sink a run
+            (outdir / "figures_error.txt").write_text(str(exc), encoding="utf-8")
 
     print(f"Run complete: {outdir}")
     print(

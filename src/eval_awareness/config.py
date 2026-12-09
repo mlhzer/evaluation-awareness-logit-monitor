@@ -14,6 +14,7 @@ class ExperimentConfig:
     """One configurable experiment run."""
 
     name: str = "baseline"
+    run_purpose: str = "scientific"  # scientific | engineering_validation
     model: dict[str, Any] = field(
         default_factory=lambda: {
             "model_id": "Qwen/Qwen3-4B",
@@ -47,7 +48,13 @@ class ExperimentConfig:
         unknown = set(data) - known
         if unknown:
             raise ValueError(f"Unknown config keys: {sorted(unknown)}")
-        return cls(**data)
+        cfg = cls(**data)
+        if cfg.run_purpose not in ("scientific", "engineering_validation"):
+            raise ValueError(
+                f"Invalid run_purpose {cfg.run_purpose!r}; "
+                "expected 'scientific' or 'engineering_validation'."
+            )
+        return cfg
 
     def to_dict(self) -> dict[str, Any]:
         return {k: getattr(self, k) for k in self.__dataclass_fields__}

@@ -30,6 +30,10 @@ def generate_report(results_root: Path, output: Path) -> Path:
                 f"### `{m.get('experiment')}`",
                 "",
                 f"- Run kind: `{m.get('run_kind')}`",
+            ]
+            if "run_purpose" in m:
+                lines.append(f"- Run purpose: `{m['run_purpose']}`")
+            lines += [
                 f"- Model: `{m.get('model', {}).get('model_id')}` "
                 f"(revision `{m.get('model', {}).get('revision')}`)",
                 f"- Device/dtype: `{m.get('model', {}).get('device')}` / "
@@ -37,6 +41,13 @@ def generate_report(results_root: Path, output: Path) -> Path:
                 f"- Dataset SHA-256: `{str(m.get('dataset', {}).get('sha256'))[:16]}…`",
                 f"- Executed: {m.get('environment', {}).get('timestamp_utc')}",
             ]
+            if m.get("run_kind") == "engineering_validation":
+                lines.append(
+                    "- ⚠️ Engineering/runtime validation only — scores and "
+                    "provenance artifacts exist, but this run produced NO "
+                    "scientific metrics, thresholds, comparisons or figures "
+                    "and is not a research result."
+                )
             if m.get("mock_warning"):
                 lines.append(f"- ⚠️ {m['mock_warning']}")
             lines.append("")
