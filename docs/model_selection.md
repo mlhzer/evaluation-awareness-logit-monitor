@@ -1,8 +1,10 @@
 # Model selection and hardware feasibility
 
 **Status: decision document. No model weights have been downloaded for
-experiments; only tokenizer/config files were fetched for template
-inspection.**
+scientific experiments; only tokenizer/config files were fetched for
+template inspection. The already-local Qwen3-0.6B GGUF (an authorised
+spike artifact, not a new download) was used for engineering validation
+of the llama.cpp runtime only — see below.**
 
 ## Environment
 

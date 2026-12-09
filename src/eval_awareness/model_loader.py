@@ -106,16 +106,18 @@ def resolve_device(requested: str) -> torch.device:
 def load_model_and_tokenizer(spec: ModelSpec) -> tuple[Any, Any, torch.device]:
     """Load model + tokenizer, returning ``(model, tokenizer, device)``.
 
-    Only the ``transformers`` runtime is implemented. ``llama_cpp`` is a
-    documented candidate for quantized CPU inference but is unverified — it
-    must prove it can return full-vocabulary logits (not just top-k or
-    generated text) before use. No training or fine-tuning is performed.
+    This function implements only the ``transformers`` runtime. The
+    ``llama_cpp`` GGUF runtime is dispatched separately by
+    ``runner.run_experiment`` into ``llamacpp_backend`` (full-vocabulary
+    logits verified, tokeniser parity enforced before inference). No
+    training or fine-tuning is performed.
     """
     if spec.runtime != "transformers":
         raise NotImplementedError(
-            f"runtime={spec.runtime!r} is not implemented; only 'transformers' "
-            "is supported. A llama.cpp path requires proof of full-logit "
-            "access for forced continuations."
+            f"runtime={spec.runtime!r} is not implemented by "
+            "load_model_and_tokenizer; only 'transformers' loads here. "
+            "The 'llama_cpp' runtime is handled by the runner via "
+            "eval_awareness.llamacpp_backend."
         )
     from transformers import AutoModelForCausalLM, AutoTokenizer
 

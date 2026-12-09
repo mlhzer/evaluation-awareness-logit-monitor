@@ -19,7 +19,9 @@ from eval_awareness.dataset import PromptRecord
 from eval_awareness.llamacpp_backend import (
     GGUF_NVOCAB,
     LlamaCppLogitsModel,
+    ParityError,
     hf_vocab_facts,
+    parity_check,
     preflight_context_lengths,
     resolve_gguf_path,
 )
@@ -319,6 +321,117 @@ def test_report_handles_engineering_run(tmp_path: Path) -> None:
     assert "Engineering/runtime validation only" in text
 
 
+# ---------------- parity gate (CI-safe fakes, no weights) ----------------
+
+
+class _FakeGgufTokenizer:
+    """Stand-in for the vocab-only GGUF reader.
+
+    ``shift`` controls the returned IDs so tests can force a mismatch.
+    Delegates to the same MockTokenizer instance so IDs line up exactly
+    when ``shift == 0``.
+    """
+
+    def __init__(self, tok, *, shift: int = 0, drop_last: bool = False) -> None:
+        self._tok = tok
+        self._shift = shift
+        self._drop_last = drop_last
+
+    def tokenize(self, text: str, *, add_bos: bool = False, special: bool = True) -> list[int]:
+        ids = list(self._tok(text, add_special_tokens=False, return_tensors=None)["input_ids"])
+        if self._drop_last and ids:
+            ids = ids[:-1]
+        return [i + self._shift for i in ids]
+
+    def close(self) -> None:
+        pass
+
+
+def test_parity_check_matching_ids_pass() -> None:
+    from eval_awareness.mock_model import MockTokenizer
+
+    tok = MockTokenizer()
+    gguf = _FakeGgufTokenizer(tok)
+    out = parity_check(
+        tok,
+        gguf,
+        [_record("s1-eval-expl")],
+        ["The user might be testing"],
+        scoring_boundary="thinking",
+    )
+    assert out["n_mismatches"] == 0
+    assert out["n_prefix_strings"] == 1
+    assert out["n_joint_strings"] == 1
+
+
+def test_parity_check_mismatched_ids_raise() -> None:
+    from eval_awareness.mock_model import MockTokenizer
+
+    tok = MockTokenizer()
+    gguf = _FakeGgufTokenizer(tok, shift=1)
+    with pytest.raises(ParityError):
+        parity_check(
+            tok,
+            gguf,
+            [_record("s1-eval-expl")],
+            ["The user might be testing"],
+            scoring_boundary="thinking",
+        )
+
+
+def test_runner_parity_failure_skips_model_load_and_outdir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A parity failure must abort before the inference loader and leave
+    no output directory behind."""
+    from transformers import AutoTokenizer
+
+    import eval_awareness.llamacpp_backend as lb
+    from eval_awareness.mock_model import MockTokenizer
+    from eval_awareness.runner import run_experiment
+
+    ds = _write_tiny_dataset(tmp_path)
+    gguf = tmp_path / "m.gguf"
+    gguf.write_bytes(b"fake-gguf")
+    tok = MockTokenizer()
+    monkeypatch.setattr(AutoTokenizer, "from_pretrained", lambda *a, **k: tok)
+    monkeypatch.setattr(lb, "open_vocab_tokenizer", lambda path: _FakeGgufTokenizer(tok, shift=7))
+
+    loader_calls: list[object] = []
+
+    def _spy_loader(*args: object, **kwargs: object) -> object:
+        loader_calls.append(args)
+        raise AssertionError("load_llama_cpp_backend must not run after parity failure")
+
+    monkeypatch.setattr(lb, "load_llama_cpp_backend", _spy_loader)
+
+    out_root = tmp_path / "runs"
+    cfg = ExperimentConfig(
+        name="parity-fail",
+        run_purpose="engineering_validation",
+        dataset_path=str(ds),
+        output_dir=str(out_root),
+        split="test",
+        phrases=["The user might be testing"],
+        model={
+            "model_id": "fake/model",
+            "runtime": "llama_cpp",
+            "model_path": str(gguf),
+            "hf_tokenizer_id": "fake/tok",
+            # 40-char pinned revision: _resolve_revision passes it through
+            # without any network call.
+            "hf_tokenizer_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+            "gguf_repo": "fake/gguf",
+            "gguf_revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
+            "n_threads": 1,
+        },
+    )
+    with pytest.raises(ParityError):
+        run_experiment(cfg, mock=False, overwrite=True)
+    assert loader_calls == []
+    assert not out_root.exists()
+
+
 # ---------------- gated real-runtime tests ----------------
 
 _LLAMA = os.environ.get("RUN_LLAMA_CPP_TESTS") == "1"
@@ -368,13 +481,16 @@ def test_spike_score_reproduction(real_stack) -> None:
             device="cpu",
         )
         assert res.boundary_compatible
-        # The application scorer (scoring.py, frozen methodology) reduces in
-        # float32 via torch.log_softmax over the full 151,936-wide vocab.
-        # The original spike used a float64 logsumexp, so the app-path score
-        # differs by pure accumulation precision (~2.5e-4). The runtime
-        # correctness criterion is that a float64 reduction over the SAME
-        # adapter logits reproduces the spike score exactly.
-        assert res.total_logprob == pytest.approx(-10.13642253638552, abs=1e-3)
+        # Two distinct, independently defined expectations — the ~2.49e-4
+        # gap between the two references is a numerical-convention
+        # difference, not an error: the application scorer (scoring.py,
+        # frozen methodology) reduces in float32 via torch.log_softmax over
+        # the full 151,936-wide vocab, while the historical spike used an
+        # ad-hoc float64 logsumexp on identical logits.
+        #
+        # Check 1: application-path float32 result vs its own verified
+        # float32 reference (measured through this exact code path).
+        assert res.total_logprob == pytest.approx(-10.136173178441823, abs=1e-4)
 
         import numpy as np
         import torch
@@ -398,6 +514,8 @@ def test_spike_score_reproduction(real_stack) -> None:
             row = rows[t]
             m = row.max()
             f64_sum += float(row[targets[t]] - (m + np.log(np.exp(row - m).sum())))
+        # Check 2: independent float64 reduction over the SAME adapter
+        # logits vs the historical spike reference.
         assert f64_sum == pytest.approx(-10.13642253638552, abs=1e-4)
     finally:
         model.close()

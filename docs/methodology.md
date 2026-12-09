@@ -64,7 +64,13 @@ Given logits `Z ∈ R^{T×V}` from the causal LM over the full sequence
 - Total: `S = Σⱼ ℓⱼ`; mean: `S/N`; token count `N`.
 
 All arithmetic is in log space via `torch.log_softmax`; no probability
-products are formed.
+products are formed. The established implementation casts logits to
+**float32** (`logits.float()`) before `torch.log_softmax`, so every
+reported score is a float32-precision quantity. The historical Qwen3-0.6B
+feasibility spike used an ad-hoc **float64** logsumexp on identical
+logits; on the spike fixture the two conventions differ by ~2.5e-4. The
+float64 value is retained only as an independent cross-check reference —
+it is not the scoring convention and no scientific result depends on it.
 
 **Batching:** `batch_size` (config, default 1) groups compatible items with
 right padding and an attention mask; per-row positions are gathered
