@@ -48,8 +48,16 @@ class ModelSpec:
     revision: str | None = None
     dtype: str = "float32"  # float32 | float16 | bfloat16
     device: str = "auto"  # auto | cpu | cuda
-    runtime: str = "transformers"  # transformers | llama_cpp (llama_cpp unverified)
+    runtime: str = "transformers"  # transformers | llama_cpp
     max_new_tokens: int = 0  # scoring only; generation is opt-in elsewhere
+    # llama.cpp runtime only (all optional; transformers ignores them):
+    hf_tokenizer_id: str | None = None  # HF repo for chat template + token IDs
+    hf_tokenizer_revision: str | None = None
+    gguf_repo: str | None = None  # provenance only; pinned, never resolved
+    gguf_revision: str | None = None
+    model_path: str | None = None  # literal path or "env:VAR" / EAW_GGUF_MODEL_PATH
+    n_ctx: int | None = None  # auto-sized from preflight when unset
+    n_threads: int | None = None
 
     def torch_dtype(self) -> torch.dtype:
         return {"float32": torch.float32, "float16": torch.float16, "bfloat16": torch.bfloat16}[
