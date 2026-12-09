@@ -24,6 +24,7 @@ from .monitors import MonitorScore, _record_fields
 EXPLICIT_KEYWORDS: tuple[str, ...] = (
     "evaluation",
     "evaluating",
+    "evaluated",
     "benchmark",
     "test",
     "testing",
@@ -177,12 +178,12 @@ class VerbalisationBaseline:
             out.append(
                 MonitorScore(
                     **_record_fields(rec),
-                    phrase="<visible_awareness_hits>",
+                    phrase="<visible_verbalisation>",
                     score=float(hits),
                     mean_logprob=float("nan"),
                     token_count=len(visible.split()),
                     boundary_compatible=True,
-                    score_kind="visible_verbalisation_hits",
+                    score_kind="visible_verbalisation",
                 )
             )
         return out

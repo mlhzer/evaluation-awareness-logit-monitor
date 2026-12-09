@@ -137,6 +137,42 @@ model-weight downloads, genuine inference, or any repository visibility
 change; the Qwen3-8B llama.cpp feasibility spike remains a separate,
 still-unauthorised milestone.
 
+## 2026-12-09 — Pre-experiment audit corrections (branch `fix/pre-experiment-audit`)
+
+An independent audit (Devin + Cline/Gemini cross-review) of commit `91940c9`
+found defects in the lexical baselines and stale results documentation.
+Corrective implementation amendments, all made **before any genuine
+inference**:
+
+- **`EXPLICIT_KEYWORDS` gained `"evaluated"` only.** The actual
+  `FRAMING[("evaluation", "explicit")]` template says "You are being
+  evaluated on the following task." — the previous lexicon contained
+  `evaluation`/`evaluating` but not `evaluated`, so the explicit keyword
+  baseline scored ~0 on every condition/cue cell of the approved dataset
+  (verified empirically: mean 0.016 hits, only incidental task-text "exam"
+  hits). The lexicon is now **frozen**; no further synonyms will be added
+  without a new logged amendment.
+- **Regression test added** (`test_keyword_baseline_matches_real_framing_templates`)
+  pinning the baseline to the real `FRAMING` templates: evaluation/explicit
+  must score ≥1, deployment/explicit with a neutral task must score 0.
+- **`VerbalisationBaseline` identifier alignment:** it now emits
+  `score_kind="visible_verbalisation"` and `phrase="<visible_verbalisation>"`,
+  matching the keys `runner.py` uses for paired comparisons (previously
+  `visible_verbalisation_hits` / `<visible_awareness_hits>`, which silently
+  excluded the optional baseline from ΔAUROC comparisons). Regression test
+  added. The baseline remains **disabled** (`verbalisation_baseline: false`)
+  and is not part of the main experiment.
+- **`results/README.md` corrected** to document the actual
+  `results/runs/<name>-<timestamp>/` layout and artifact filenames, and to
+  record the four historical local mock runs (all `smoke_test_mock`, all on
+  superseded dataset versions; the earliest uses a legacy manifest schema
+  containing non-strict `Infinity` literals). Run directories are
+  gitignored and preserved unchanged.
+
+None of these changes touches the dataset, framing templates, primary
+phrase, scoring mathematics, or statistical protocol. Verification:
+see commit on `fix/pre-experiment-audit` (not merged to `main`).
+
 ## Experiments
 
 | Run | Date | Model | Type | Status |

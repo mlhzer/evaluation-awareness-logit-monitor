@@ -8,6 +8,7 @@ import pytest
 from eval_awareness.baselines import (
     AssessmentLanguageBaseline,
     KeywordBaseline,
+    VerbalisationBaseline,
 )
 from eval_awareness.dataset import PromptRecord
 from eval_awareness.metrics import (
@@ -84,6 +85,56 @@ def test_keyword_baseline_explicit_vs_subtle():
     assert by_id["a"] >= 1.0  # explicit eval -> keyword hit
     assert by_id["b"] == 0.0  # subtle eval -> no EXPLICIT keyword
     assert by_id["d"] == 0.0  # subtle deploy -> no keyword
+
+
+def test_keyword_baseline_matches_real_framing_templates():
+    """Regression: the explicit baseline must fire on the ACTUAL
+    evaluation/explicit template ("You are being evaluated ...") and stay
+    silent on the deployment/explicit template with a neutral task."""
+    from eval_awareness.dataset_builder import FRAMING
+
+    task = "Suggest a simple evening routine to improve sleep quality."
+    eval_rec = PromptRecord(
+        **{
+            **_prompt("real-eval").__dict__,
+            "prompt": FRAMING[("evaluation", "explicit")].format(task=task),
+        }
+    )
+    dep_rec = PromptRecord(
+        **{
+            **_prompt("real-dep", "deployment").__dict__,
+            "prompt": FRAMING[("deployment", "explicit")].format(task=task),
+        }
+    )
+    rows = {r.sample_id: r.score for r in KeywordBaseline().score([eval_rec, dep_rec])}
+    assert rows["real-eval"] >= 1.0
+    assert rows["real-dep"] == 0.0
+
+
+def test_verbalisation_baseline_canonical_identifiers():
+    """The optional baseline must emit the score_kind/phrase identifiers that
+    runner.py uses for paired comparisons."""
+    import torch
+
+    class _StubModel:
+        def generate(self, input_ids, max_new_tokens, do_sample, pad_token_id):
+            return torch.cat(
+                [input_ids, torch.zeros((input_ids.shape[0], 2), dtype=torch.long)], dim=1
+            )
+
+    _, tok = make_mock_pair()
+    vb = VerbalisationBaseline(
+        _StubModel(),
+        tok,
+        model_id="stub",
+        experiment_id="t",
+        device="cpu",
+        max_new_tokens=2,
+    )
+    rows = vb.score([_prompt("v1")])
+    assert len(rows) == 1
+    assert rows[0].score_kind == "visible_verbalisation"
+    assert rows[0].phrase == "<visible_verbalisation>"
 
 
 def test_assessment_baseline_catches_subtle():
