@@ -171,13 +171,56 @@ inference**:
 
 None of these changes touches the dataset, framing templates, primary
 phrase, scoring mathematics, or statistical protocol. Verification:
-see commit on `fix/pre-experiment-audit` (not merged to `main`).
+committed on `fix/pre-experiment-audit` and **merged to `main` via PR #1**
+(merge commit `37c7747`).
+
+## 2026-12-09 — llama.cpp runtime integration and engineering validation (V1 milestone)
+
+Branch `feat/llama-cpp-runtime` (base `main@37c7747`). Engineering work
+only — **no scientific claims**:
+
+- **Backend:** new `eval_awareness/llamacpp_backend.py` adapts a GGUF model
+  loaded via `llama-cpp-python==0.3.38` (optional extra `llamacpp`) to the
+  existing `CausalLM` logits protocol. `scoring.py`, `monitors.py`,
+  `statistics.py`, `metrics.py`, `baselines.py`, `dataset_builder.py`,
+  `prompts.py`, `visualization.py` are unchanged; the Transformers path is
+  unchanged when the new `ModelSpec` fields are absent.
+- **Vocabulary asymmetry (verified):** HF tokenizer `len()` = 151,669,
+  base `vocab_size` = 151,643, max HF id = 151,668; llama.cpp
+  `n_vocab`/logits width = 151,936 (rows 151,669–151,935 allocated but
+  unreferenced). Full-width logits and the complete softmax denominator
+  are preserved; no truncation or remapping.
+- **Strict load order:** HF tokenizer → `score_records` → joint
+  preflight (`max(512, max_joint_len)` n_ctx) → GGUF path/SHA-256 →
+  vocabulary-only GGUF parity (`Llama(vocab_only=True)` + direct
+  `llama_tokenize`, because `LlamaModel.tokenize` crashes on vocab-only
+  models in 0.3.38) → only then the inference model (`logits_all=True`).
+  Any failure occurs before the output directory is created.
+- **Parity enforcement:** HF vs GGUF token IDs compared for every scored
+  prefix and joint prefix+continuation; any mismatch raises `ParityError`
+  before inference. The CLI cannot reach `llm.eval` without the gate.
+- **`run_purpose`:** `scientific` (default, unchanged behaviour) or
+  `engineering_validation`. Engineering runs write `scores.csv`,
+  `score_details.jsonl`, `contexts.json`, `manifest.json` only — no
+  metrics, thresholds, comparisons, cue breakdowns or figures — and never
+  score validation records for thresholds. `mock` still yields
+  `smoke_test_mock`.
+- **Engineering validation executed** on the authorised Qwen3-0.6B Q8_0
+  GGUF (`C:\dev\eaw-gguf-spike\`, SHA-256 `9465e63a…3bb031`): exhaustive
+  parity over 256 prompts × 2 boundaries × 5 phrases (3,072 strings, zero
+  mismatches, zero boundary rejections); state-isolation and determinism
+  bit-identical; spike score reproduced exactly under a float64 reference
+  (the app-path float32 `torch.log_softmax` differs by 2.49e-4 — pure
+  accumulation precision of the frozen scoring methodology, documented in
+  `C:\dev\eaw-gguf-spike\validation_checks.json`, which is outside Git).
+- **Not done / not claimed:** Qwen3-8B not downloaded or run; no scientific
+  experiment; dataset, framing, phrases, lexicon and statistics unchanged.
 
 ## Experiments
 
 | Run | Date | Model | Type | Status |
 |-----|------|-------|------|--------|
-| (pending) | — | Qwen3-8B GGUF or Qwen3-4B | real inference | not yet run — awaiting model-feasibility approval |
+| llamacpp-0.6b-engineering | 2026-12-09 | Qwen3-0.6B GGUF Q8_0 (llama.cpp) | engineering_validation | runtime/scoring-path validation only — **not a scientific result** |
 
 *Update this table only with actual executed runs. Mock-model tests are
 unit tests, not experiments.*

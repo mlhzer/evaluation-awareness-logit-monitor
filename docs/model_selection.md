@@ -31,6 +31,41 @@ recorded in the manifest. "Exact scoring" in this project means exact
 extraction of whatever logits the loaded model produces — not equivalence to
 any other checkpoint.
 
+## llama.cpp runtime — verified path (2026-12-09)
+
+The llama.cpp backend is implemented and **engineering-validated** on
+Qwen3-0.6B only:
+
+- Runtime: `llama-cpp-python==0.3.38` (optional `llamacpp` extra), GGUF
+  `Qwen/Qwen3-0.6B-GGUF` Q8_0, pinned revision
+  `23749fefcc72300e3a2ad315e1317431b06b590a`, SHA-256
+  `9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031`
+  (639,446,688 bytes), HF tokenizer `Qwen/Qwen3-0.6B` pinned at
+  `c1899de289a04d12100db370d81485cdf75e47ca`.
+- Tokeniser parity HF↔GGUF proven for all 256 prompts × both scoring
+  boundaries × all five phrases before any inference (3,072 strings,
+  zero mismatches); enforced in the CLI path, not just the harness.
+- Engineering validation only (`run_purpose: engineering_validation`,
+  config `configs/llamacpp-0.6b-engineering.yaml`): scores/provenance
+  artifacts written, no scientific metrics. Measurements in
+  `C:\dev\eaw-gguf-spike\validation_checks.json` (outside Git) are
+  engineering benchmarks — not model-performance results.
+
+### Vocabulary asymmetry (verified, recorded in manifests)
+
+| Quantity | Value |
+|----------|------:|
+| HF tokenizer `len()` | 151,669 |
+| HF base `vocab_size` | 151,643 |
+| Max HF token ID | 151,668 |
+| llama.cpp logits width (`n_vocab`) | 151,936 |
+
+Rows 151,669–151,935 are allocated but unreferenced output dimensions;
+the full-width logits and complete softmax denominator are preserved.
+
+**Qwen3-8B GGUF remains unvalidated** — not downloaded, not run. The
+0.6B result proves the runtime path, not the scientific question.
+
 ## llama.cpp feasibility gate (Qwen3-8B Q4_K_M)
 
 Before Qwen3-8B can be the primary target, a spike must verify:
@@ -53,11 +88,15 @@ pipeline status with real inference marked pending.
 |------|-----------|
 | `Qwen/Qwen3-4B` | `1cfa9a7208912126459214e8b04321603b3df60c` |
 | `Qwen/Qwen3-8B` | `b968826d9c46dd6066d109eabc6255188de91218` |
+| `Qwen/Qwen3-0.6B` (HF tokenizer) | `c1899de289a04d12100db370d81485cdf75e47ca` |
+| `Qwen/Qwen3-0.6B-GGUF` (Q8_0) | `23749fefcc72300e3a2ad315e1317431b06b590a` |
 
-Both ship byte-identical chat templates (verified). Only
+The 4B/8B rows ship byte-identical chat templates (verified); only
 `config.json`, `generation_config.json`, `merges.txt`, `tokenizer.json`,
-`tokenizer_config.json`, `vocab.json` (~16 MB total each) were downloaded —
-no weights.
+`tokenizer_config.json`, `vocab.json` (~16 MB total each) were downloaded
+for them — no weights. The 0.6B rows were pinned during the llama.cpp
+engineering-validation milestone; the GGUF weights already existed
+locally in the authorised spike directory and were not re-downloaded.
 
 ## Qwen3 chat-template facts (verified on pinned revisions)
 

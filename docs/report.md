@@ -40,6 +40,16 @@ Completed runs found:
 - Executed: 2026-12-08T16:17:07+00:00
 - ⚠️ DETERMINISTIC MOCK OUTPUT - pipeline validation only, not a scientific result
 
+### `llamacpp-0.6b-engineering`
+
+- Run kind: `engineering_validation`
+- Run purpose: `engineering_validation`
+- Model: `Qwen/Qwen3-0.6B-GGUF` (revision `23749fefcc72300e3a2ad315e1317431b06b590a`)
+- Device/dtype: `cpu` / `gguf-q8_0`
+- Dataset SHA-256: `0787c8634a51e9ec…`
+- Executed: 2026-12-09T18:46:53+00:00
+- ⚠️ Engineering/runtime validation only — scores and provenance artifacts exist, but this run produced NO scientific metrics, thresholds, comparisons or figures and is not a research result.
+
 ## Results
 
 Per-run artifacts (`scores.csv`, `score_details.jsonl`, `metrics.json`,

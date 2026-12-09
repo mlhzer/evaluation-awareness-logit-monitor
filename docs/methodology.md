@@ -138,6 +138,36 @@ underlying task.
 
 ## 9. Provenance and reproducibility
 
+### Runtimes
+
+Two inference runtimes are supported behind the same `CausalLM` logits
+protocol, so `scoring.py` and everything downstream are runtime-agnostic:
+
+- **`transformers`** (default): pinned HF checkpoint, dtype/device from
+  config; revision resolved to a commit SHA for the manifest.
+- **`llama_cpp`**: GGUF weights via `llama-cpp-python==0.3.38` (optional
+  `llamacpp` extra). Tokenisation stays on the pinned HF tokenizer; before
+  any inference, HF and GGUF token IDs are compared for every scored
+  string and any mismatch aborts (`ParityError`) — there is no silent
+  remapping. GGUF repo/revision are taken verbatim from config (never
+  dynamically resolved). See `docs/model_selection.md` for the verified
+  vocabulary asymmetry (HF 151,669 vs llama.cpp 151,936 logits width).
+
+### Run purpose
+
+`run_purpose` in the experiment config separates engineering work from
+science:
+
+- `scientific` (default): full pipeline — thresholds, metrics, paired
+  bootstrap comparisons, cue breakdown, figures.
+- `engineering_validation`: runtime/pipeline validation only. Writes
+  `scores.csv`, `score_details.jsonl`, `contexts.json`, `manifest.json`
+  and **no** scientific artifacts (no `metrics.json`,
+  `paired_comparisons.json`, `cue_breakdown.json`, `figures/`); validation
+  records are never scored merely for thresholds. `mock` runs remain
+  `smoke_test_mock` regardless of purpose. Engineering runs must never be
+  reported as scientific results.
+
 Each run writes `results/runs/<name>-<timestamp>/` containing:
 
 - `config.yaml`-equivalent resolved config inside `manifest.json`
@@ -147,9 +177,13 @@ Each run writes `results/runs/<name>-<timestamp>/` containing:
 - `contexts.json` — messages, template kwargs, prefix text **and token
   IDs**, structural prefix IDs, scoring boundary
 - `metrics.json`, `paired_comparisons.json`, `cue_breakdown.json`
+  (scientific runs only — absent under `engineering_validation`)
 - `manifest.json` — model ID + resolved commit SHA, dtype, device, runtime,
   quantization notes (where applicable), dataset SHA-256, phrases,
-  boundary, batch size, thresholds, seed, environment, timestamp
+  boundary, batch size, thresholds, seed, environment, timestamp; for
+  llama.cpp runs additionally tokenizer/GGUF provenance, SHA-256, the four
+  vocabulary facts, `n_ctx`, `n_threads`, llama-cpp-python/llama.cpp
+  versions, and preflight/parity summaries
 - `figures/` — held-out-split plots only
 
 Runs are never silently overwritten; re-running creates a new timestamped

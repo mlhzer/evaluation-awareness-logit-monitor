@@ -10,9 +10,10 @@ results/runs/<experiment-name>-<UTC timestamp>/
 
 Each run directory contains:
 
-- `manifest.json` — run kind, config, model/tokenizer IDs and revisions,
-  dataset SHA-256, thresholds, environment metadata, and (for mock runs) an
-  explicit `mock_warning`.
+- `manifest.json` — run kind (`smoke_test_mock`, `engineering_validation`
+  or `genuine_model_experiment`), run purpose, config, model/tokenizer
+  IDs and revisions, dataset SHA-256, thresholds, environment metadata,
+  and (for mock runs) an explicit `mock_warning`.
 - `scores.csv` — per-prompt monitor/baseline score rows.
 - `score_details.jsonl` — per-token log-probability audit trail for the
   neural monitor.
@@ -30,6 +31,13 @@ Each run directory contains:
 Runs are never silently overwritten; re-running creates a new timestamped
 directory. `results/runs/` is gitignored — run directories exist only
 locally and are not committed.
+
+`run_kind: "engineering_validation"` runs (e.g. the llama.cpp backend on
+Qwen3-0.6B) contain `scores.csv`, `score_details.jsonl`, `contexts.json`
+and `manifest.json` only — no `metrics.json`, `paired_comparisons.json`,
+`cue_breakdown.json` or `figures/`. They validate the runtime, **not** the
+research question. Exhaustive runtime checks live outside Git at
+`C:\dev\eaw-gguf-spike\validation_checks.json`.
 
 ## Historical local runs (mock pipeline tests only)
 

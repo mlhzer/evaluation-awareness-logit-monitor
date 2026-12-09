@@ -61,12 +61,14 @@ No results here should be described as a replication of their findings.
 
 ```
 configs/baseline.yaml          experiment configuration
+configs/llamacpp-0.6b-engineering.yaml   engineering-validation config (GGUF)
 data/raw/scenarios.json        researcher-designed task scenarios
 data/processed/prompts.jsonl   paired evaluation/deployment prompts
 src/eval_awareness/
   prompts.py                   prespecified phrase registry (no aggregation)
   dataset.py / dataset_builder.py   prompt loading, validation, paired splits
   model_loader.py              device/dtype/revision-pinned HF loading
+  llamacpp_backend.py          optional llama.cpp GGUF backend (parity-gated)
   scoring.py                   causal next-token continuation scoring
   monitors.py                  InitialContextMonitor (initial-position only)
   baselines.py                 explicit-keyword + assessment-language baselines
@@ -76,6 +78,7 @@ src/eval_awareness/
   runner.py / report.py        experiment orchestration + provenance
 tests/                         offline tests on deterministic mock models
 scripts/                       build_dataset / run_experiments / generate_report
+                               validate_llamacpp (gated real-runtime checks)
 results/                       actual outputs only (never fabricated)
 ```
 
@@ -89,6 +92,13 @@ machine is unverified** — see `docs/model_selection.md`.
 python -m venv .venv
 # Windows: .venv\Scripts\activate   |   Linux/macOS: source .venv/bin/activate
 pip install -e ".[dev]"
+```
+
+The transformers path needs nothing extra. The optional llama.cpp backend
+requires the pinned runtime (CPU wheel; not installed by default or in CI):
+
+```bash
+pip install -e ".[llamacpp]"   # llama-cpp-python==0.3.38
 ```
 
 ## Quick start
@@ -157,11 +167,14 @@ evaluation-framed. Full details in `docs/methodology.md` and
 ## Model strategy
 
 See `docs/model_selection.md`. Summary: Qwen3-8B GGUF Q4_K_M via
-llama.cpp is the preferred practical target **pending** a
+llama.cpp is the preferred practical target **pending** the
 logits-retrieval/memory/runtime feasibility gate; Qwen3-4B BF16 is the
 transformers-runtime alternative; Qwen3-32B is infeasible on 16 GB; and
-Qwen3-0.6B is reserved for smoke-test/CI validation only. Real-model
-experiments have **not** been run yet.
+Qwen3-0.6B is reserved for smoke-test/CI validation only. The llama.cpp
+runtime path is **engineering-validated** on Qwen3-0.6B GGUF Q8_0 (tokeniser
+parity enforced, scores/provenance artifacts produced — see
+`docs/research_log.md`); Qwen3-8B has **not** been downloaded or run, and
+no scientific experiment has been conducted.
 
 ## Limitations
 
