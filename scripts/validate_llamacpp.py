@@ -207,11 +207,12 @@ def main() -> int:
     hf_tok_rev = cfg.model.get("hf_tokenizer_revision")
     tokenizer = AutoTokenizer.from_pretrained(hf_tok_id, revision=hf_tok_rev)
     vocab = hf_vocab_facts(tokenizer)
+    # HF-side facts only; the llama.cpp n_vocab is gated separately against
+    # the live vocabulary-only reader below (expected vs observed).
     vocab["expected"] = {
         "hf_tokenizer_len": HF_TOKENIZER_LEN,
         "hf_vocab_size": HF_TOKENIZER_BASE_VOCAB,
         "hf_max_token_id": HF_MAX_TOKEN_ID,
-        "llamacpp_n_vocab": GGUF_NVOCAB,
     }
     checks["vocab_facts"] = vocab
     for key, expected in vocab["expected"].items():
@@ -236,6 +237,19 @@ def main() -> int:
                 f"{pf['n_boundary_rejected']} rejections: {pf['rejections'][:5]}",
             )
         gguf_tok = open_vocab_tokenizer(gguf_path)
+        # Mandatory pre-inference gate: the vocabulary-only reader exposes
+        # the live GGUF n_vocab — checked before any weight loading.
+        observed_nv = int(gguf_tok.n_vocab)
+        if boundary == BOUNDARIES[0]:
+            checks["gguf"]["n_vocab"] = {
+                "expected": GGUF_NVOCAB,
+                "observed": observed_nv,
+            }
+            if observed_nv != GGUF_NVOCAB:
+                fail(
+                    "gguf_vocab.n_vocab",
+                    f"observed {observed_nv} != expected {GGUF_NVOCAB}",
+                )
         try:
             parities[boundary] = parity_check(
                 tokenizer,
@@ -279,6 +293,11 @@ def main() -> int:
     }
     if model.n_vocab != GGUF_NVOCAB:
         fail("n_vocab", f"observed {model.n_vocab} != {GGUF_NVOCAB}")
+    # Secondary defensive check: a post-load vocab failure also stops here,
+    # before any scoring, rather than continuing to the benchmark section.
+    if checks["failures"]:
+        model.close()
+        return _finish(checks, parities=parities, records=records, cfg=cfg, out_path=args.out)
 
     # --- logits shape/dtype ---
     score_items_batch(

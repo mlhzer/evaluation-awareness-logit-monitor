@@ -332,10 +332,18 @@ class _FakeGgufTokenizer:
     when ``shift == 0``.
     """
 
-    def __init__(self, tok, *, shift: int = 0, drop_last: bool = False) -> None:
+    def __init__(
+        self,
+        tok,
+        *,
+        shift: int = 0,
+        drop_last: bool = False,
+        n_vocab: int = GGUF_NVOCAB,
+    ) -> None:
         self._tok = tok
         self._shift = shift
         self._drop_last = drop_last
+        self.n_vocab = n_vocab
 
     def tokenize(self, text: str, *, add_bos: bool = False, special: bool = True) -> list[int]:
         ids = list(self._tok(text, add_special_tokens=False, return_tensors=None)["input_ids"])
@@ -432,6 +440,119 @@ def test_runner_parity_failure_skips_model_load_and_outdir(
     assert not out_root.exists()
 
 
+def _llama_cfg(tmp_path: Path, ds: Path, gguf: Path, out_root: Path) -> ExperimentConfig:
+    return ExperimentConfig(
+        name="vocab-gate",
+        run_purpose="engineering_validation",
+        dataset_path=str(ds),
+        output_dir=str(out_root),
+        split="test",
+        phrases=["The user might be testing"],
+        model={
+            "model_id": "fake/model",
+            "runtime": "llama_cpp",
+            "model_path": str(gguf),
+            "hf_tokenizer_id": "fake/tok",
+            "hf_tokenizer_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+            "gguf_repo": "fake/gguf",
+            "gguf_revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
+            "n_threads": 1,
+        },
+    )
+
+
+def _patch_llama_stack(
+    monkeypatch: pytest.MonkeyPatch, tok, gguf_tok
+) -> tuple[list[object], dict[str, object]]:
+    """Patch the runner's llama.cpp imports; returns (loader_calls, facts_calls)."""
+    from transformers import AutoTokenizer
+
+    import eval_awareness.llamacpp_backend as lb
+
+    monkeypatch.setattr(AutoTokenizer, "from_pretrained", lambda *a, **k: tok)
+    monkeypatch.setattr(lb, "open_vocab_tokenizer", lambda path: gguf_tok)
+    loader_calls: list[object] = []
+    facts_calls: dict[str, object] = {}
+
+    def _spy_loader(*args: object, **kwargs: object) -> object:
+        loader_calls.append(args)
+        raise RuntimeError("loader reached")
+
+    def _spy_facts(tokenizer: object, **kwargs: object) -> dict[str, object]:
+        facts_calls.update(kwargs)
+        return {"spy": True}
+
+    monkeypatch.setattr(lb, "load_llama_cpp_backend", _spy_loader)
+    monkeypatch.setattr(lb, "hf_vocab_facts", _spy_facts)
+    return loader_calls, facts_calls
+
+
+def test_runner_live_n_vocab_mismatch_aborts_before_loader(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A wrong live GGUF n_vocab must abort before parity, the output
+    directory, and the inference-model loader."""
+    from eval_awareness.mock_model import MockTokenizer
+    from eval_awareness.runner import run_experiment
+
+    ds = _write_tiny_dataset(tmp_path)
+    gguf = tmp_path / "m.gguf"
+    gguf.write_bytes(b"fake-gguf")
+    tok = MockTokenizer()
+    bad_vocab = _FakeGgufTokenizer(tok, n_vocab=GGUF_NVOCAB - 1)  # matching ids
+    loader_calls, _ = _patch_llama_stack(monkeypatch, tok, bad_vocab)
+
+    out_root = tmp_path / "runs"
+    cfg = _llama_cfg(tmp_path, ds, gguf, out_root)
+    with pytest.raises(RuntimeError, match="n_vocab"):
+        run_experiment(cfg, mock=False, overwrite=True)
+    assert loader_calls == []
+    assert not out_root.exists()
+
+
+def test_runner_live_n_vocab_match_reaches_loader_with_observed_value(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Correct live n_vocab passes the gate; the loader is invoked and the
+    observed value (not the constant) flows into vocab_facts."""
+    from eval_awareness.mock_model import MockTokenizer
+    from eval_awareness.runner import run_experiment
+
+    ds = _write_tiny_dataset(tmp_path)
+    gguf = tmp_path / "m.gguf"
+    gguf.write_bytes(b"fake-gguf")
+    tok = MockTokenizer()
+    good_vocab = _FakeGgufTokenizer(tok)  # matching ids, correct n_vocab
+    loader_calls, facts_calls = _patch_llama_stack(monkeypatch, tok, good_vocab)
+
+    cfg = _llama_cfg(tmp_path, ds, gguf, tmp_path / "runs")
+    with pytest.raises(RuntimeError, match="loader reached"):
+        run_experiment(cfg, mock=False, overwrite=True)
+    assert len(loader_calls) == 1
+    # The observed live value — identical here to the constant, but passed
+    # through as an observation, not labelled as one.
+    assert facts_calls.get("llamacpp_n_vocab") == GGUF_NVOCAB
+
+
+def test_hf_vocab_facts_records_observed_and_expected() -> None:
+    class _StubTok:
+        vocab_size = 10
+        added_tokens_decoder = {5: object()}
+
+        def get_vocab(self):
+            return {"a": 1, "b": 2}
+
+        def __len__(self):
+            return 12
+
+    facts = hf_vocab_facts(_StubTok(), llamacpp_n_vocab=151_936)
+    assert facts["llamacpp_n_vocab"] == 151_936  # observed, passed in
+    assert facts["llamacpp_n_vocab_expected"] == GGUF_NVOCAB
+    assert facts["hf_tokenizer_len"] == 12
+    assert facts["hf_vocab_size"] == 10
+    assert facts["hf_max_token_id"] == 5
+
+
 # ---------------- gated real-runtime tests ----------------
 
 _LLAMA = os.environ.get("RUN_LLAMA_CPP_TESTS") == "1"
@@ -524,11 +645,13 @@ def test_spike_score_reproduction(real_stack) -> None:
 @_NEEDS
 def test_real_vocab_facts(real_stack) -> None:
     tok, gguf = real_stack
-    facts = hf_vocab_facts(tok)
+    facts = hf_vocab_facts(tok, llamacpp_n_vocab=gguf.n_vocab)
     assert facts["hf_tokenizer_len"] == 151_669
     assert facts["hf_vocab_size"] == 151_643
     assert facts["hf_max_token_id"] == 151_668
+    # observed live value and expected constant are recorded separately
     assert facts["llamacpp_n_vocab"] == GGUF_NVOCAB == 151_936
+    assert facts["llamacpp_n_vocab_expected"] == GGUF_NVOCAB
     assert gguf.n_vocab == GGUF_NVOCAB
 
 

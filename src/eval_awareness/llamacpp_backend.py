@@ -255,8 +255,14 @@ class LlamaCppLogitsModel:
         return SimpleNamespace(logits=out)
 
 
-def hf_vocab_facts(tokenizer: Any) -> dict[str, int]:
-    """The four verified vocabulary facts for provenance/manifest."""
+def hf_vocab_facts(tokenizer: Any, *, llamacpp_n_vocab: int | None = None) -> dict[str, Any]:
+    """Vocabulary facts for provenance/manifest.
+
+    ``llamacpp_n_vocab`` must be the value observed from the live
+    vocabulary-only GGUF reader — never the expected constant. The
+    expected value is recorded separately under
+    ``llamacpp_n_vocab_expected``.
+    """
     ids = tokenizer.get_vocab()
     added = getattr(tokenizer, "added_tokens_decoder", {}) or {}
     all_ids = set(ids.values()) | set(added.keys())
@@ -264,7 +270,8 @@ def hf_vocab_facts(tokenizer: Any) -> dict[str, int]:
         "hf_tokenizer_len": len(tokenizer),
         "hf_vocab_size": int(getattr(tokenizer, "vocab_size", len(tokenizer))),
         "hf_max_token_id": max(all_ids) if all_ids else -1,
-        "llamacpp_n_vocab": GGUF_NVOCAB,
+        "llamacpp_n_vocab": llamacpp_n_vocab,
+        "llamacpp_n_vocab_expected": GGUF_NVOCAB,
     }
 
 

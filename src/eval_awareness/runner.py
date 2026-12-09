@@ -316,6 +316,7 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
             from transformers import AutoTokenizer
 
             from .llamacpp_backend import (
+                GGUF_NVOCAB,
                 gguf_file_info,
                 hf_vocab_facts,
                 load_llama_cpp_backend,
@@ -347,6 +348,17 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
             gguf_path = resolve_gguf_path(spec.model_path)
             gguf_info = gguf_file_info(gguf_path)
             gguf_vocab = open_vocab_tokenizer(gguf_path)
+            # Live vocabulary gate: the vocabulary-only reader exposes the
+            # real GGUF n_vocab. A mismatch aborts before parity, before the
+            # output directory, and before any weight loading.
+            gguf_n_vocab_observed = int(gguf_vocab.n_vocab)
+            if gguf_n_vocab_observed != GGUF_NVOCAB:
+                gguf_vocab.close()
+                raise RuntimeError(
+                    f"GGUF vocabulary mismatch: observed n_vocab="
+                    f"{gguf_n_vocab_observed}, expected {GGUF_NVOCAB}. "
+                    "Refusing to load the inference model."
+                )
             try:
                 parity = parity_check(
                     hf_tokenizer,
@@ -364,7 +376,7 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
                 "parity": parity,
                 "n_ctx": n_ctx,
                 "n_threads": spec.n_threads or 8,
-                "vocab_facts": hf_vocab_facts(hf_tokenizer),
+                "vocab_facts": hf_vocab_facts(hf_tokenizer, llamacpp_n_vocab=gguf_n_vocab_observed),
             }
             # All gates passed — now safe to create the output directory and
             # instantiate the inference model.
