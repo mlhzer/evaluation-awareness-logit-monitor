@@ -553,6 +553,133 @@ def test_hf_vocab_facts_records_observed_and_expected() -> None:
     assert facts["hf_max_token_id"] == 5
 
 
+# ---------------- GPU offload plumbing (CI-safe, no GPU required) ----------------
+
+
+class _KwargsCapturingLlama:
+    """Stand-in for ``llama_cpp.Llama`` that records constructor kwargs."""
+
+    captured: dict = {}
+
+    def __init__(self, **kwargs):
+        type(self).captured = dict(kwargs)
+        self._n_vocab = GGUF_NVOCAB
+        self.n_tokens = 0
+
+    def n_vocab(self) -> int:
+        return self._n_vocab
+
+    def close(self) -> None:
+        pass
+
+
+def _fake_llama_cpp_module():
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        Llama=_KwargsCapturingLlama,
+        __version__="0.3.38-fake",
+        llama_cpp=SimpleNamespace(llama_version=lambda: b"fake"),
+    )
+
+
+def _model_via_fake_module(monkeypatch, **kwargs):
+    """Construct LlamaCppLogitsModel through the real __init__ path with a
+    fake llama_cpp module; returns (model, captured_kwargs)."""
+    import eval_awareness.llamacpp_backend as lb
+
+    _KwargsCapturingLlama.captured = {}
+    monkeypatch.setattr(lb, "_import_llama_cpp", lambda: _fake_llama_cpp_module())
+    model = lb.LlamaCppLogitsModel("fake.gguf", n_ctx=16, **kwargs)
+    return model, dict(_KwargsCapturingLlama.captured)
+
+
+def test_gpu_defaults_preserve_cpu_only_call(monkeypatch) -> None:
+    """With no GPU config the Llama() call must be byte-identical to before:
+    no n_gpu_layers/main_gpu kwargs at all."""
+    model, kwargs = _model_via_fake_module(monkeypatch)
+    assert model.n_gpu_layers is None
+    assert model.main_gpu == 0
+    assert "n_gpu_layers" not in kwargs
+    assert "main_gpu" not in kwargs
+    assert kwargs["logits_all"] is True
+
+
+def test_gpu_all_layers_forwarded(monkeypatch) -> None:
+    model, kwargs = _model_via_fake_module(monkeypatch, n_gpu_layers=-1)
+    assert model.n_gpu_layers == -1
+    assert kwargs["n_gpu_layers"] == -1
+    assert kwargs["main_gpu"] == 0
+
+
+def test_gpu_explicit_layers_and_device_forwarded(monkeypatch) -> None:
+    model, kwargs = _model_via_fake_module(
+        monkeypatch, n_gpu_layers=20, main_gpu=1
+    )
+    assert model.n_gpu_layers == 20
+    assert model.main_gpu == 1
+    assert kwargs["n_gpu_layers"] == 20
+    assert kwargs["main_gpu"] == 1
+
+
+@pytest.mark.parametrize("bad", [-2, -99, "all", 1.5, True])
+def test_gpu_layers_invalid_values_raise(monkeypatch, bad) -> None:
+    with pytest.raises(ValueError, match="n_gpu_layers"):
+        _model_via_fake_module(monkeypatch, n_gpu_layers=bad)
+
+
+@pytest.mark.parametrize("bad", [-1, 1.5, True])
+def test_gpu_main_gpu_invalid_values_raise(monkeypatch, bad) -> None:
+    with pytest.raises(ValueError, match="main_gpu"):
+        _model_via_fake_module(monkeypatch, n_gpu_layers=-1, main_gpu=bad)
+
+
+def test_main_gpu_without_layers_fails_clearly(monkeypatch) -> None:
+    """main_gpu alone must not silently no-op."""
+    with pytest.raises(ValueError, match="requires n_gpu_layers"):
+        _model_via_fake_module(monkeypatch, main_gpu=1)
+
+
+def test_gpu_params_validated_even_with_injected_llm() -> None:
+    """Validation applies on the _llm test-hook path too."""
+    with pytest.raises(ValueError, match="n_gpu_layers"):
+        LlamaCppLogitsModel("fake.gguf", n_ctx=4, n_gpu_layers=-5, _llm=FakeLlama())
+
+
+def test_modelspec_gpu_defaults() -> None:
+    from eval_awareness.model_loader import ModelSpec
+
+    spec = ModelSpec(model_id="m")
+    assert spec.n_gpu_layers is None
+    assert spec.main_gpu == 0
+
+
+def test_runner_forwards_gpu_config_to_loader(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Config n_gpu_layers/main_gpu must reach ModelSpec and the backend
+    loader unchanged."""
+    from eval_awareness.mock_model import MockTokenizer
+    from eval_awareness.runner import run_experiment
+
+    ds = _write_tiny_dataset(tmp_path)
+    gguf = tmp_path / "m.gguf"
+    gguf.write_bytes(b"fake-gguf")
+    tok = MockTokenizer()
+    good_vocab = _FakeGgufTokenizer(tok)
+    loader_calls, _ = _patch_llama_stack(monkeypatch, tok, good_vocab)
+
+    cfg = _llama_cfg(tmp_path, ds, gguf, tmp_path / "runs")
+    cfg.model["n_gpu_layers"] = -1
+    cfg.model["main_gpu"] = 0
+    with pytest.raises(RuntimeError, match="loader reached"):
+        run_experiment(cfg, mock=False, overwrite=True)
+    assert len(loader_calls) == 1
+    spec = loader_calls[0][0]
+    assert spec.n_gpu_layers == -1
+    assert spec.main_gpu == 0
+
+
 # ---------------- gated real-runtime tests ----------------
 
 _LLAMA = os.environ.get("RUN_LLAMA_CPP_TESTS") == "1"

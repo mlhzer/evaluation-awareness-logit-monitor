@@ -165,6 +165,31 @@ def open_vocab_tokenizer(model_path: Path) -> _VocabOnlyTokenizer:
     return _VocabOnlyTokenizer(llm)
 
 
+def _validate_gpu_params(n_gpu_layers: int | None, main_gpu: int) -> int | None:
+    """Validate optional GPU-offload settings; fail clearly, never fall back.
+
+    ``n_gpu_layers=None`` means CPU-only (the llama.cpp default). ``-1``
+    offloads all layers; non-negative values offload that many. ``main_gpu``
+    is only meaningful together with ``n_gpu_layers``.
+    """
+    if n_gpu_layers is None:
+        if main_gpu != 0:
+            raise ValueError(
+                f"main_gpu={main_gpu} requires n_gpu_layers to be set; "
+                "GPU offload is opt-in."
+            )
+        return None
+    if isinstance(n_gpu_layers, bool) or not isinstance(n_gpu_layers, int):
+        raise ValueError(f"n_gpu_layers must be an integer or None, got {n_gpu_layers!r}")
+    if n_gpu_layers != -1 and n_gpu_layers < 0:
+        raise ValueError(
+            f"n_gpu_layers must be -1 (all layers) or >= 0, got {n_gpu_layers}"
+        )
+    if isinstance(main_gpu, bool) or not isinstance(main_gpu, int) or main_gpu < 0:
+        raise ValueError(f"main_gpu must be a non-negative integer, got {main_gpu!r}")
+    return n_gpu_layers
+
+
 class LlamaCppLogitsModel:
     """Adapts llama.cpp full-vocabulary logits to the ``CausalLM`` protocol.
 
@@ -182,18 +207,27 @@ class LlamaCppLogitsModel:
         n_ctx: int,
         n_threads: int = 8,
         verbose: bool = False,
+        n_gpu_layers: int | None = None,
+        main_gpu: int = 0,
         _llm: Any = None,
     ) -> None:
         self.model_path = Path(model_path)
         self.n_ctx = int(n_ctx)
+        self.n_gpu_layers = _validate_gpu_params(n_gpu_layers, main_gpu)
+        self.main_gpu = int(main_gpu)
         if _llm is None:
             llama_cpp = _import_llama_cpp()
+            kwargs: dict[str, Any] = {}
+            if self.n_gpu_layers is not None:
+                kwargs["n_gpu_layers"] = self.n_gpu_layers
+                kwargs["main_gpu"] = self.main_gpu
             self._llm = llama_cpp.Llama(
                 model_path=str(self.model_path),
                 n_ctx=self.n_ctx,
                 n_threads=n_threads,
                 logits_all=True,  # mandatory: all-token logits
                 verbose=verbose,
+                **kwargs,
             )
         else:
             # Test hook: inject a fake llama.cpp object (CI-safe, no weights).
@@ -418,5 +452,7 @@ def load_llama_cpp_backend(
         n_ctx=n_ctx,
         n_threads=spec.n_threads or 8,
         verbose=False,
+        n_gpu_layers=spec.n_gpu_layers,
+        main_gpu=spec.main_gpu,
     )
     return model, info

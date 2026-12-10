@@ -308,6 +308,8 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
             model_path=cfg.model.get("model_path"),
             n_ctx=cfg.model.get("n_ctx"),
             n_threads=cfg.model.get("n_threads"),
+            n_gpu_layers=cfg.model.get("n_gpu_layers"),
+            main_gpu=cfg.model.get("main_gpu") or 0,
         )
         if spec.runtime == "llama_cpp":
             # Strict order: HF tokenizer -> preflight -> path/hash ->
@@ -376,6 +378,8 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
                 "parity": parity,
                 "n_ctx": n_ctx,
                 "n_threads": spec.n_threads or 8,
+                "n_gpu_layers": spec.n_gpu_layers,
+                "main_gpu": spec.main_gpu,
                 "vocab_facts": hf_vocab_facts(hf_tokenizer, llamacpp_n_vocab=gguf_n_vocab_observed),
             }
             # All gates passed — now safe to create the output directory and
@@ -599,6 +603,8 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
             "gguf_size_bytes": gguf_info["size_bytes"] if gguf_info else None,
             "n_ctx": llama_meta["n_ctx"],
             "n_threads": llama_meta["n_threads"],
+            "n_gpu_layers": llama_meta["n_gpu_layers"],
+            "main_gpu": llama_meta["main_gpu"],
             "preflight": llama_meta["preflight"],
             "parity": llama_meta["parity"],
             "vocab_facts": llama_meta["vocab_facts"],

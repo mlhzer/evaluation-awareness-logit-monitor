@@ -58,6 +58,9 @@ class ModelSpec:
     model_path: str | None = None  # literal path or "env:VAR" / EAW_GGUF_MODEL_PATH
     n_ctx: int | None = None  # auto-sized from preflight when unset
     n_threads: int | None = None
+    # llama.cpp GPU offload (opt-in; None preserves CPU-only behaviour):
+    n_gpu_layers: int | None = None  # -1 = all layers, >=0 = explicit count
+    main_gpu: int = 0  # GPU index for offload; ignored while CPU-only
 
     def torch_dtype(self) -> torch.dtype:
         return {"float32": torch.float32, "float16": torch.float16, "bfloat16": torch.bfloat16}[
