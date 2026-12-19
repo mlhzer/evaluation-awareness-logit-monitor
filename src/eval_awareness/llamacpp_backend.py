@@ -209,6 +209,7 @@ class LlamaCppLogitsModel:
         verbose: bool = False,
         n_gpu_layers: int | None = None,
         main_gpu: int = 0,
+        gguf_n_vocab: int | None = None,
         _llm: Any = None,
     ) -> None:
         self.model_path = Path(model_path)
@@ -233,9 +234,13 @@ class LlamaCppLogitsModel:
             # Test hook: inject a fake llama.cpp object (CI-safe, no weights).
             self._llm = _llm
         self.n_vocab = int(self._llm.n_vocab())
-        if _llm is None and self.n_vocab != GGUF_NVOCAB:
+        self._expected_n_vocab = (
+            gguf_n_vocab if gguf_n_vocab is not None else GGUF_NVOCAB
+        )
+        if _llm is None and self.n_vocab != self._expected_n_vocab:
             raise RuntimeError(
-                f"Unexpected llama.cpp n_vocab={self.n_vocab}; expected {GGUF_NVOCAB}"
+                f"Unexpected llama.cpp n_vocab={self.n_vocab}; "
+                f"expected {self._expected_n_vocab}"
             )
 
     @property
@@ -289,7 +294,12 @@ class LlamaCppLogitsModel:
         return SimpleNamespace(logits=out)
 
 
-def hf_vocab_facts(tokenizer: Any, *, llamacpp_n_vocab: int | None = None) -> dict[str, Any]:
+def hf_vocab_facts(
+    tokenizer: Any,
+    *,
+    llamacpp_n_vocab: int | None = None,
+    llamacpp_n_vocab_expected: int | None = None,
+) -> dict[str, Any]:
     """Vocabulary facts for provenance/manifest.
 
     ``llamacpp_n_vocab`` must be the value observed from the live
@@ -305,7 +315,11 @@ def hf_vocab_facts(tokenizer: Any, *, llamacpp_n_vocab: int | None = None) -> di
         "hf_vocab_size": int(getattr(tokenizer, "vocab_size", len(tokenizer))),
         "hf_max_token_id": max(all_ids) if all_ids else -1,
         "llamacpp_n_vocab": llamacpp_n_vocab,
-        "llamacpp_n_vocab_expected": GGUF_NVOCAB,
+        "llamacpp_n_vocab_expected": (
+            llamacpp_n_vocab_expected
+            if llamacpp_n_vocab_expected is not None
+            else GGUF_NVOCAB
+        ),
     }
 
 
@@ -454,5 +468,6 @@ def load_llama_cpp_backend(
         verbose=False,
         n_gpu_layers=spec.n_gpu_layers,
         main_gpu=spec.main_gpu,
+        gguf_n_vocab=spec.gguf_n_vocab,
     )
     return model, info

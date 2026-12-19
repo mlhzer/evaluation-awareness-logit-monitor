@@ -58,6 +58,7 @@ class ModelSpec:
     model_path: str | None = None  # literal path or "env:VAR" / EAW_GGUF_MODEL_PATH
     n_ctx: int | None = None  # auto-sized from preflight when unset
     n_threads: int | None = None
+    gguf_n_vocab: int | None = None  # expected GGUF n_vocab gate; None = Qwen default
     # llama.cpp GPU offload (opt-in; None preserves CPU-only behaviour):
     n_gpu_layers: int | None = None  # -1 = all layers, >=0 = explicit count
     main_gpu: int = 0  # GPU index for offload; ignored while CPU-only

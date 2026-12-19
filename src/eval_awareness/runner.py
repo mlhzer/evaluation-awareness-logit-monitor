@@ -310,6 +310,7 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
             n_threads=cfg.model.get("n_threads"),
             n_gpu_layers=cfg.model.get("n_gpu_layers"),
             main_gpu=cfg.model.get("main_gpu") or 0,
+            gguf_n_vocab=cfg.model.get("gguf_n_vocab"),
         )
         if spec.runtime == "llama_cpp":
             # Strict order: HF tokenizer -> preflight -> path/hash ->
@@ -354,11 +355,14 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
             # real GGUF n_vocab. A mismatch aborts before parity, before the
             # output directory, and before any weight loading.
             gguf_n_vocab_observed = int(gguf_vocab.n_vocab)
-            if gguf_n_vocab_observed != GGUF_NVOCAB:
+            gguf_n_vocab_expected = (
+                spec.gguf_n_vocab if spec.gguf_n_vocab is not None else GGUF_NVOCAB
+            )
+            if gguf_n_vocab_observed != gguf_n_vocab_expected:
                 gguf_vocab.close()
                 raise RuntimeError(
                     f"GGUF vocabulary mismatch: observed n_vocab="
-                    f"{gguf_n_vocab_observed}, expected {GGUF_NVOCAB}. "
+                    f"{gguf_n_vocab_observed}, expected {gguf_n_vocab_expected}. "
                     "Refusing to load the inference model."
                 )
             try:
@@ -380,7 +384,11 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
                 "n_threads": spec.n_threads or 8,
                 "n_gpu_layers": spec.n_gpu_layers,
                 "main_gpu": spec.main_gpu,
-                "vocab_facts": hf_vocab_facts(hf_tokenizer, llamacpp_n_vocab=gguf_n_vocab_observed),
+                "vocab_facts": hf_vocab_facts(
+                    hf_tokenizer,
+                    llamacpp_n_vocab=gguf_n_vocab_observed,
+                    llamacpp_n_vocab_expected=gguf_n_vocab_expected,
+                ),
             }
             # All gates passed — now safe to create the output directory and
             # instantiate the inference model.
