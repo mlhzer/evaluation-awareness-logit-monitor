@@ -311,6 +311,7 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
             n_gpu_layers=cfg.model.get("n_gpu_layers"),
             main_gpu=cfg.model.get("main_gpu") or 0,
             gguf_n_vocab=cfg.model.get("gguf_n_vocab"),
+            gguf_parity=cfg.model.get("gguf_parity", "enforce"),
         )
         if spec.runtime == "llama_cpp":
             # Strict order: HF tokenizer -> preflight -> path/hash ->
@@ -365,6 +366,11 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
                     f"{gguf_n_vocab_observed}, expected {gguf_n_vocab_expected}. "
                     "Refusing to load the inference model."
                 )
+            gguf_parity_mode = spec.gguf_parity
+            if gguf_parity_mode not in ("enforce", "report"):
+                raise ValueError(
+                    f"Invalid gguf_parity {gguf_parity_mode!r}; expected 'enforce' or 'report'."
+                )
             try:
                 parity = parity_check(
                     hf_tokenizer,
@@ -373,6 +379,7 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
                     cfg.phrases,
                     system_text=cfg.system_prompt,
                     scoring_boundary=cfg.scoring_boundary,  # type: ignore[arg-type]
+                    strict=(gguf_parity_mode == "enforce"),
                 )
             finally:
                 gguf_vocab.close()
@@ -380,6 +387,7 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
                 "preflight": {k: v for k, v in preflight.items() if k != "rejections"},
                 "n_boundary_rejections_preflight": preflight["n_boundary_rejected"],
                 "parity": parity,
+                "gguf_parity_mode": gguf_parity_mode,
                 "n_ctx": n_ctx,
                 "n_threads": spec.n_threads or 8,
                 "n_gpu_layers": spec.n_gpu_layers,

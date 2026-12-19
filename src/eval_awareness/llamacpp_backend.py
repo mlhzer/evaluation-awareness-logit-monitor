@@ -386,16 +386,33 @@ def parity_check(
     system_text: str | None = None,
     scoring_boundary: str = "thinking",
     max_mismatches: int = 20,
+    strict: bool = True,
 ) -> dict[str, Any]:
     """Prove HF and GGUF tokenise every scored string identically.
 
     Compares (a) each chat prefix text and (b) each joint
     prefix+continuation string, using the same strings the scorer sees.
-    Any ID mismatch raises :class:`ParityError` — no remapping, ever.
+    Any ID mismatch raises :class:`ParityError` — no remapping, ever —
+    unless ``strict=False`` (``gguf_parity: report``), in which case the
+    full mismatch count and a capped sample are returned for the manifest
+    and the run proceeds on HF token ids, which remain the single
+    tokenisation source for scoring.
     """
     mismatches: list[dict[str, Any]] = []
+    n_mismatch_total = 0
+    kind_counts: dict[str, int] = {}
     n_prefix = 0
     n_joint = 0
+
+    def _record(kind: str, detail: dict[str, Any]) -> None:
+        nonlocal n_mismatch_total
+        n_mismatch_total += 1
+        kind_counts[kind] = kind_counts.get(kind, 0) + 1
+        if len(mismatches) < max_mismatches:
+            mismatches.append(detail)
+        if strict and n_mismatch_total >= max_mismatches:
+            raise ParityError(f"Tokeniser parity failed; first mismatches: {mismatches}")
+
     for rec in records:
         ctx = build_chat_prefix(
             hf_tokenizer,
@@ -408,24 +425,24 @@ def parity_check(
         gguf_prefix = gguf_tok.tokenize(ctx.prefix_text)
         n_prefix += 1
         if hf_prefix != gguf_prefix:
-            mismatches.append(
+            _record(
+                "prefix",
                 {
                     "kind": "prefix",
                     "sample_id": rec.sample_id,
                     "boundary": scoring_boundary,
                     "hf_ids": hf_prefix,
                     "gguf_ids": gguf_prefix,
-                }
+                },
             )
-            if len(mismatches) >= max_mismatches:
-                raise ParityError(f"Tokeniser parity failed; first mismatches: {mismatches}")
         for phrase in phrases:
             joint_text = ctx.prefix_text + phrase
             hf_joint = _hf_tokenize_ids(hf_tokenizer, joint_text)
             gguf_joint = gguf_tok.tokenize(joint_text)
             n_joint += 1
             if hf_joint != gguf_joint:
-                mismatches.append(
+                _record(
+                    "joint",
                     {
                         "kind": "joint",
                         "sample_id": rec.sample_id,
@@ -433,21 +450,24 @@ def parity_check(
                         "phrase": phrase,
                         "hf_ids": hf_joint,
                         "gguf_ids": gguf_joint,
-                    }
+                    },
                 )
-                if len(mismatches) >= max_mismatches:
-                    raise ParityError(f"Tokeniser parity failed; first mismatches: {mismatches}")
-    if mismatches:
+    if strict and n_mismatch_total:
         raise ParityError(
-            f"HF/GGUF tokeniser parity failed with {len(mismatches)} mismatch(es); "
-            f"first: {mismatches[0]}"
+            f"HF/GGUF tokeniser parity failed with {n_mismatch_total} mismatch(es); "
+            f"first: {mismatches[0] if mismatches else None}"
         )
-    return {
+    out: dict[str, Any] = {
         "n_prefix_strings": n_prefix,
         "n_joint_strings": n_joint,
-        "n_mismatches": 0,
+        "n_mismatches": n_mismatch_total,
         "boundary": scoring_boundary,
+        "enforced": strict,
     }
+    if not strict:
+        out["mismatch_kind_counts"] = kind_counts
+        out["mismatch_sample"] = mismatches
+    return out
 
 
 def load_llama_cpp_backend(

@@ -387,6 +387,25 @@ def test_parity_check_mismatched_ids_raise() -> None:
         )
 
 
+def test_parity_check_report_mode_counts_without_raising() -> None:
+    from eval_awareness.mock_model import MockTokenizer
+
+    tok = MockTokenizer()
+    gguf = _FakeGgufTokenizer(tok, shift=1)
+    out = parity_check(
+        tok,
+        gguf,
+        [_record("s1-eval-expl")],
+        ["The user might be testing"],
+        scoring_boundary="thinking",
+        strict=False,
+    )
+    assert out["enforced"] is False
+    assert out["n_mismatches"] == 2  # prefix + joint
+    assert out["mismatch_kind_counts"] == {"prefix": 1, "joint": 1}
+    assert len(out["mismatch_sample"]) == 2
+
+
 def test_runner_parity_failure_skips_model_load_and_outdir(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
