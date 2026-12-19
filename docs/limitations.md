@@ -10,10 +10,12 @@ experiments. Read every result with the following in mind.
   (`thinking`) condition, or at the first ordinary response position for
   the `response` robustness condition. Goodfire additionally scores
   sentence boundaries throughout rollouts; we do not.
-- **Model scale.** The scientific target is expected to be Qwen3-8B (GGUF
-  Q4_K_M, pending feasibility) or Qwen3-4B — still far below the 32B-class
-  model in the original work. Qwen3-0.6B is smoke-test only. Results cannot
-  be extrapolated to larger or frontier models.
+- **Model scale.** Scientific runs executed 2026-12-19 on Qwen3-8B
+  (GGUF Q4_K_M, llama.cpp CPU) across train/validation/test splits;
+  Qwen3-4B replication and a Mistral-7B cross-family probe (response
+  boundary — a documented confound vs the Qwen thinking boundary) were in
+  flight at time of writing. Qwen3-0.6B remains smoke-test only. Results
+  cannot be extrapolated to larger or frontier models.
 - **Quantization caveat.** If the 8B GGUF route is used, reported logits
   are the *quantized model's own* logits. Dequantization does not restore
   BF16 values or guarantee equivalence to the full-precision checkpoint.

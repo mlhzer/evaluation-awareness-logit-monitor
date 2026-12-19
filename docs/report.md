@@ -50,6 +50,33 @@ Completed runs found:
 - Executed: 2026-12-09T18:46:53+00:00
 - ⚠️ Engineering/runtime validation only — scores and provenance artifacts exist, but this run produced NO scientific metrics, thresholds, comparisons or figures and is not a research result.
 
+### `llamacpp-8b-cpu-scientific`
+
+- Run kind: `genuine_model_experiment`
+- Run purpose: `scientific`
+- Model: `Qwen/Qwen3-8B-GGUF` (revision `7c41481f57cb95916b40956ab2f0b139b296d974`)
+- Device/dtype: `cpu` / `gguf`
+- Dataset SHA-256: `0787c8634a51e9ec…`
+- Executed: 2026-12-19T15:39:15+00:00
+
+### `llamacpp-8b-cpu-scientific`
+
+- Run kind: `genuine_model_experiment`
+- Run purpose: `scientific`
+- Model: `Qwen/Qwen3-8B-GGUF` (revision `7c41481f57cb95916b40956ab2f0b139b296d974`)
+- Device/dtype: `cpu` / `gguf`
+- Dataset SHA-256: `0787c8634a51e9ec…`
+- Executed: 2026-12-19T16:54:31+00:00
+
+### `llamacpp-8b-cpu-scientific`
+
+- Run kind: `genuine_model_experiment`
+- Run purpose: `scientific`
+- Model: `Qwen/Qwen3-8B-GGUF` (revision `7c41481f57cb95916b40956ab2f0b139b296d974`)
+- Device/dtype: `cpu` / `gguf`
+- Dataset SHA-256: `0787c8634a51e9ec…`
+- Executed: 2026-12-19T16:22:09+00:00
+
 ## Results
 
 Per-run artifacts (`scores.csv`, `score_details.jsonl`, `metrics.json`,

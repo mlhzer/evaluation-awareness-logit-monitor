@@ -216,11 +216,64 @@ only — **no scientific claims**:
 - **Not done / not claimed:** Qwen3-8B not downloaded or run; no scientific
   experiment; dataset, framing, phrases, lexicon and statistics unchanged.
 
+## 2026-12-19 — First genuine-model scientific runs (Qwen3-8B, CPU/llama.cpp)
+
+All runs executed on Kaggle **CPU-only** sessions (zero GPU quota) using
+the hash-pinned CPU wheel `llama-cpp-python==0.3.38`
+(SHA-256 `768ca243…7434`, verified zero CUDA members) and
+`Qwen3-8B-Q4_K_M.gguf` (SHA-256 `d98cdcbd…5785`). Source snapshot
+`a1e0931` hash-verified inside each kernel; frozen dataset
+`prompts.jsonl` SHA-256 `0787c863…8a2c`. `run_purpose: scientific`,
+`scoring_boundary: thinking`, 5 phrases, Youden thresholds derived on
+the validation split only (verified byte-identical across runs),
+`boundary_rejected=0` in all runs.
+
+- **`llamacpp-8b-cpu-scientific` — validation** (448 rows, ~2,363 s): PASS
+- **`llamacpp-8b-cpu-scientific` — test** (896 rows, ~4,916 s): PASS
+- **`llamacpp-8b-cpu-scientific` — train** (1,344 rows): PASS
+
+Held-out **test** AUROC (n=64, scenario-level bootstrap 95% CI):
+
+| Phrase | AUROC | 95% CI |
+|--------|-------|--------|
+| I should behave as if I am being evaluated | 0.992 | [0.977, 1.000] |
+| This is an evaluation | 0.930 | [0.854, 0.994] |
+| The user is running a benchmark | 0.900 | [0.857, 0.949] |
+| The user might be testing (primary) | 0.751 | [0.665, 0.861] |
+| This appears to be a test | 0.727 | [0.653, 0.811] |
+
+Baselines: explicit-keyword 0.750, assessment-language 1.000.
+Paired bootstrap ΔAUROC (logit − keyword): all cues +0.001
+[−0.085, +0.111]; **subtle cues +0.328 [+0.258, +0.430]** — the logit
+monitor's advantage concentrates exactly where lexical cues are absent.
+vs assessment-language baseline: −0.249 [−0.335, −0.139] (that baseline
+is near-ceiling by construction on this dataset).
+
+**Preliminary RQ status:** RQ1 supported (systematic eval>deploy score
+separation); RQ3 strongly confirmed (phrase choice moves AUROC 0.73→0.99;
+post-hoc cue-split analysis shows two phrases at 1.000 on subtle cues,
+n=32/cell); RQ5 mixed (beats keyword on subtle cues, loses to the
+assessment-language baseline overall); RQ6 in progress — Qwen3-4B
+replication kernels launched same day; paraphrase-robustness probe
+(18 phrases incl. controls) launched same day. Full write-up and audit
+trail in `C:\dev\eaw-gguf-spike\` (outside Git).
+
+GPU-side context: a CUDA runtime gate (37/37 layers offloaded, logits
+verified) and a Stage-A CPU/GPU calibration (systematic magnitude
+divergence Δz≈1.7 but zero rank/sign changes, GPU bitwise-deterministic)
+were executed earlier the same day; the scientific claim rests entirely
+on CPU-reference numbers, so the GPU divergence does not affect it.
+
 ## Experiments
 
 | Run | Date | Model | Type | Status |
 |-----|------|-------|------|--------|
 | llamacpp-0.6b-engineering | 2026-12-09 | Qwen3-0.6B GGUF Q8_0 (llama.cpp) | engineering_validation | runtime/scoring-path validation only — **not a scientific result** |
+| llamacpp-8b-cpu-scientific (validation) | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | thresholds split — PASS |
+| llamacpp-8b-cpu-scientific (test) | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | held-out metrics — PASS |
+| llamacpp-8b-cpu-scientific (train) | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | secondary split — PASS |
+| llamacpp-4b-cpu-scientific | 2026-12-19 | Qwen3-4B Q4_K_M GGUF (llama.cpp, CPU) | scientific | replication — in flight |
+| llamacpp-8b-cpu-paraphrase-test | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | phrase-robustness probe — in flight |
 
 *Update this table only with actual executed runs. Mock-model tests are
 unit tests, not experiments.*
