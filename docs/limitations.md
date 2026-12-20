@@ -16,9 +16,8 @@ experiments. Read every result with the following in mind.
   18-phrase paraphrase probe, and a Mistral-7B-Instruct-v0.3
   response-boundary probe. The Mistral probe is cross-family, but it uses
   the response boundary and report-only tokenizer parity. That is a
-  documented confound. Qwen3-0.6B remains
-  engineering-validation only. Results cannot be extrapolated to larger or
-  frontier models.
+  documented confound. Qwen3-0.6B remains engineering-validation only.
+  Results cannot be extrapolated to larger or frontier models.
 - **Quantization caveat.** Reported GGUF logits are the *quantized model's
   own* logits. Dequantization does not restore BF16 values or guarantee
   equivalence to the full-precision checkpoint.

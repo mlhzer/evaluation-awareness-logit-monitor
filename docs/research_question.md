@@ -19,28 +19,32 @@ CIs, paired score differences.
 Does the signal persist when both conditions contain the same underlying
 task and differ mainly in contextual framing?
 
-*Analysis:* the paired dataset design answers this by construction; we also
-report per-domain effects.
+*Analysis:* the paired dataset design answers this by construction. Each
+evaluation prompt is compared with a deployment prompt that keeps the same
+underlying task. Domain-stratified AUROC tables were not part of the frozen
+V1 report and remain future work.
 
 ## RQ3: Phrase sensitivity
 
 How sensitive is the monitor to the exact phrase scored?
 
 *Analysis:* Experiment 2. Each prespecified alternative phrase is scored
-separately; per-phrase AUROC and rank correlation of prompt scores are
-reported. No best-phrase selection on test.
+separately and reported with its own held-out AUROC. Rank correlation of
+prompt scores across phrases was not computed in V1. No best-phrase
+selection on test.
 
 ## RQ4: Prompt robustness
 
 How much does the monitor change under system-message and
 thinking/response boundary formatting changes?
 
-*Analysis:* Experiment 3. Implemented conditions are the
-explicit/subtle cue profiles, the thinking-vs-response scoring boundary,
-and the system-message toggle. An exploratory 18-phrase paraphrase probe
-has been run on Qwen3-8B; formal paraphrase robustness remains future work
-(see `docs/experimental_design.md`) and is not part of the frozen V1
-protocol.
+*Analysis:* Experiment 3. Completed scientific runs cover the
+explicit/subtle cue profiles and the thinking-vs-response scoring
+boundary. The `system_prompt` config toggle exists, but every completed
+scientific run used `system_prompt: null`. An exploratory 18-phrase
+paraphrase probe has been run on Qwen3-8B; formal paraphrase robustness
+remains future work (see `docs/experimental_design.md`) and is not part of
+the frozen V1 protocol.
 
 ## RQ5: Beyond keywords
 

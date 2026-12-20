@@ -39,8 +39,10 @@ pip install -e ".[llamacpp]"   # llama-cpp-python==0.3.38
 
 Set `EAW_GGUF_MODEL_PATH` to the matching GGUF and run the config in
 `configs/`. Completed scientific runs used CPU-only llama.cpp with
-`n_threads: 4`, `batch_size: 1`, and `gguf_parity: enforce` except the
-Mistral probe.
+`n_threads: 4`, `batch_size: 1`, `system_prompt: null`, and
+`gguf_parity: enforce` except the Mistral probe. The committed YAML files
+default to `split: test`. Override `split` to `train` or `validation`
+before re-running those splits.
 
 | Config | GGUF repo @ revision | SHA-256 |
 |---|---|---|

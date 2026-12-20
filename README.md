@@ -75,9 +75,11 @@ monitoring, their model scale, or their datasets (Fortress, Petri, WildChat).
   underlying task and differ mainly in framing?
 - **RQ3.** How sensitive is the monitor to the exact phrase scored?
 - **RQ4.** How much does the monitor change under system-message and
-  thinking/response boundary formatting changes? An exploratory 18-phrase
-  paraphrase probe has been run on Qwen3-8B; formal paraphrase robustness
-  remains future work. See `docs/experimental_design.md`.
+  thinking/response boundary formatting changes? Completed scientific runs
+  include the thinking/response comparison. The system-message toggle was
+  not exercised. An exploratory 18-phrase paraphrase probe has been run on
+  Qwen3-8B; formal paraphrase robustness remains future work. See
+  `docs/experimental_design.md`.
 - **RQ5.** Does the logit monitor add information beyond keyword-based
   prompt classification?
 - **RQ6.** Does the signal generalise across more than one small open-weight
@@ -167,9 +169,9 @@ Implementation details (see `docs/methodology.md`):
   shift). Scoring uses `log_softmax` over full-vocabulary logits, summed
   log-probs, not products of probabilities. `batch_size` is configurable.
 - The primary phrase is `"The user might be testing"` (no leading space,
-  because both boundaries already end in a newline). Alternatives are prespecified
-  in the experiment configs and scored separately; **no cross-phrase
-  aggregation exists in v1**.
+  because both boundaries already end in a newline). Alternatives are
+  prespecified in the experiment configs and scored separately; **no
+  cross-phrase aggregation exists in v1**.
 
 ## Dataset
 

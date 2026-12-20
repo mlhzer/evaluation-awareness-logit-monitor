@@ -361,6 +361,9 @@ reproducibility gaps, not new scientific measurements:
 - Related-work citations were checked against the current public records
   (EvalDetectBench / former EvalAwareBench naming; Nayan et al. author list).
 - V2 items remain labelled proposals in `docs/future_work.md`.
+- RQ documentation now matches the executed analyses: V1 reports
+  per-phrase AUROC, not rank correlation; domain-stratified tables and
+  system-message scientific runs were not executed.
 
 No dataset, phrase, threshold, scoring boundary or scientific number was
 changed.

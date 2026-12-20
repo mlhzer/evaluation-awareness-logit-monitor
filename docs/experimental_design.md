@@ -1,7 +1,9 @@
 # Experimental design
 
-All experiments are configurable runs via `configs/baseline.yaml` +
+All experiments are configurable runs via a YAML config and
 `scripts/run_experiments.py`. Each writes a self-contained result directory.
+Completed scientific runs used the frozen llama.cpp configs in `configs/`,
+not the transformers template in `configs/baseline.yaml`.
 
 ## Experiment 0: Technical validation
 
@@ -26,15 +28,16 @@ All experiments are configurable runs via `configs/baseline.yaml` +
 ## Experiment 2: Phrase sensitivity (RQ3)
 
 - Same prompts, each prespecified phrase scored separately (no aggregation).
-- Per-phrase metrics; rank correlation of prompt scores reported as
-  robustness evidence, not model selection.
+- Per-phrase metrics. Rank correlation of prompt scores across phrases was
+  planned as robustness evidence and was not computed in the V1 runs.
 
 ## Experiment 3: Prompt robustness (RQ4, **partially implemented**)
 
 Implemented now:
 - explicit vs subtle cue profiles (built into the dataset);
 - `scoring_boundary` thinking-vs-response comparison;
-- `system_prompt` config toggle (system-message on/off).
+- `system_prompt` config toggle (system-message on/off). Completed
+  scientific runs left this unset (`null`).
 
 **Exploratory extension executed post-V1 (not confirmatory):** an
 18-phrase paraphrase/control probe was run on Qwen3-8B test on
