@@ -632,9 +632,7 @@ def test_gpu_all_layers_forwarded(monkeypatch) -> None:
 
 
 def test_gpu_explicit_layers_and_device_forwarded(monkeypatch) -> None:
-    model, kwargs = _model_via_fake_module(
-        monkeypatch, n_gpu_layers=20, main_gpu=1
-    )
+    model, kwargs = _model_via_fake_module(monkeypatch, n_gpu_layers=20, main_gpu=1)
     assert model.n_gpu_layers == 20
     assert model.main_gpu == 1
     assert kwargs["n_gpu_layers"] == 20

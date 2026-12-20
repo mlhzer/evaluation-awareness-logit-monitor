@@ -36,8 +36,8 @@ locally and are not committed.
 Qwen3-0.6B) contain `scores.csv`, `score_details.jsonl`, `contexts.json`
 and `manifest.json` only — no `metrics.json`, `paired_comparisons.json`,
 `cue_breakdown.json` or `figures/`. They validate the runtime, **not** the
-research question. Exhaustive runtime checks live outside Git at
-`C:\dev\eaw-gguf-spike\validation_checks.json`.
+research question. Exhaustive runtime checks live outside Git in the
+external audit workspace (`validation_checks.json`).
 
 ## Historical local runs (mock pipeline tests only)
 
@@ -59,6 +59,11 @@ metrics as results on the approved dataset; any future run will use the
 approved `data/processed/prompts.jsonl` and record its SHA-256 in
 `manifest.json`.
 
-If no genuine model experiment has been run yet, this directory contains
-only smoke-test output — see `docs/research_log.md` for the authoritative
-status.
+Committed summaries derived from local run artifacts live in
+`results/tables/` (`auroc_by_split_phrase_cpu_8b.csv`,
+`results_table_crossmodel.csv`) and `results/figures/`
+(`auroc_by_split_phrase_cpu_8b.png`, `auroc_crossmodel_test.png`, plus
+per-run `llamacpp-8b-cpu-scientific/` figures). They are reading
+convenience snapshots; `results/runs/` remains the authoritative local
+artifact store and is gitignored. See `docs/research_log.md` for the
+authoritative experiment status.

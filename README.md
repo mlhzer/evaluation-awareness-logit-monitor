@@ -3,8 +3,30 @@
 A small-scale replication-inspired investigation and robustness audit of
 logit-based evaluation-awareness monitoring in causal language models.
 
-**Status: exploratory pilot. Experiments on real models may be pending —
-see `results/` and `docs/research_log.md` for what has actually been run.**
+**Status: exploratory pilot. CPU scientific runs on Qwen3-8B/4B/14B GGUF
+and exploratory response-boundary/paraphrase/Mistral probes have completed;
+see `docs/research_log.md` and `docs/report.md` for verified results.**
+
+## Headline findings (held-out test, CPU/llama.cpp)
+
+- Qwen3-8B thinking boundary: the strongest phrase, `"I should behave as if
+  I am being evaluated"`, reaches AUROC 0.992; the frozen primary phrase
+  `"The user might be testing"` is weaker at 0.751. The logit monitor beats
+  the explicit-keyword baseline on subtle cues (ΔAUROC +0.328
+  [+0.258, +0.430]) but not the near-ceiling assessment-language baseline.
+- Scale dependence: Qwen3-4B mostly collapses (primary AUROC 0.446), while
+  Qwen3-14B remains strong on three phrases (0.901–0.931) with primary
+  AUROC 0.712.
+- Boundary/paraphrase sensitivity: Qwen3-8B response boundary keeps the two
+  strongest phrases at 0.83–0.87 but drops the other three to ~chance; the
+  exploratory 18-phrase paraphrase probe finds several paraphrases ≥0.93
+  with controls ~0.56–0.65.
+- Cross-family: the Mistral-7B-Instruct-v0.3 response-boundary probe is weak
+  (best phrase 0.775, primary 0.312) and ran with report-only HF/GGUF
+  tokenisation parity — treat it as exploratory and confounded.
+
+These are controlled-dataset pilot results, not a replication of the
+Goodfire rollout monitor. See `docs/limitations.md` before generalising.
 
 ## Research problem
 
@@ -50,8 +72,9 @@ No results here should be described as a replication of their findings.
   underlying task and differ mainly in framing?
 - **RQ3.** How sensitive is the monitor to the exact phrase scored?
 - **RQ4.** How much does the monitor change under system-message and
-  thinking/response boundary formatting changes? (Paraphrase robustness is
-  deferred future work — see `docs/experimental_design.md`.)
+  thinking/response boundary formatting changes? An exploratory 18-phrase
+  paraphrase probe has been run on Qwen3-8B; formal paraphrase robustness
+  remains future work — see `docs/experimental_design.md`.
 - **RQ5.** Does the logit monitor add information beyond keyword-based
   prompt classification?
 - **RQ6.** Does the signal generalise across more than one small open-weight
@@ -84,9 +107,10 @@ results/                       actual outputs only (never fabricated)
 
 ## Installation
 
-Python ≥ 3.11. The software supports CPU and CUDA inference; **feasibility
-of the selected checkpoint (Qwen3-4B BF16, ~8 GB weights) on a 16 GB CPU-only
-machine is unverified** — see `docs/model_selection.md`.
+Python ≥ 3.11. The software supports CPU and CUDA inference. The completed
+scientific runs used the optional llama.cpp GGUF backend on Kaggle CPU
+sessions; transformers/BF16 feasibility on a 16 GB CPU-only machine remains
+unverified — see `docs/model_selection.md`.
 
 ```bash
 python -m venv .venv
@@ -166,21 +190,21 @@ evaluation-framed. Full details in `docs/methodology.md` and
 
 ## Model strategy
 
-See `docs/model_selection.md`. Summary: Qwen3-8B GGUF Q4_K_M via
-llama.cpp is the preferred practical target **pending** the
-logits-retrieval/memory/runtime feasibility gate; Qwen3-4B BF16 is the
-transformers-runtime alternative; Qwen3-32B is infeasible on 16 GB; and
-Qwen3-0.6B is reserved for smoke-test/CI validation only. The llama.cpp
-runtime path is **engineering-validated** on Qwen3-0.6B GGUF Q8_0 (tokeniser
-parity enforced, scores/provenance artifacts produced — see
-`docs/research_log.md`); Qwen3-8B has **not** been downloaded or run, and
-no scientific experiment has been conducted.
+See `docs/model_selection.md`. Executed scientific runs used llama.cpp
+GGUF Q4_K_M checkpoints on Kaggle CPU sessions: Qwen3-8B
+(train/validation/test), Qwen3-4B (train/validation/test), Qwen3-14B
+(validation/test), an Qwen3-8B response-boundary probe, an exploratory
+18-phrase paraphrase probe, and a Mistral-7B-Instruct-v0.3
+response-boundary probe with report-only HF/GGUF tokenisation parity.
+Qwen3-0.6B remains engineering-validation only; Qwen3-32B is infeasible on
+16 GB; GPU logits diverged from the CPU reference and are not used for
+scientific claims.
 
 ## Limitations
 
 See `docs/limitations.md`. Key points: phrase dependence, prompt-format
 effects, synthetic-dataset bias (owner-reviewed synthetic stimuli), model-scale
-limits, quantization caveats, deferred paraphrase robustness, and the
+limits, quantization caveats, boundary/paraphrase sensitivity, and the
 fundamental gap between a likelihood signal and "awareness".
 
 ## Ethical considerations

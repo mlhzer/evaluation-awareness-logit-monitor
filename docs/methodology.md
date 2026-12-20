@@ -91,7 +91,9 @@ pieces.
   `"The user is running a benchmark"`.
 - **No aggregation exists in V1.** Variable-length sequence
   log-probabilities are never combined; there is no log-mean-exp or mean
-  monitor score.
+  monitor score. Exploratory post-V1 probes may prespecify a different
+  primary phrase for that run only; they are reported separately and do
+  not alter the frozen V1 protocol.
 
 ## 6. Dataset
 
@@ -153,11 +155,14 @@ protocol, so `scoring.py` and everything downstream are runtime-agnostic:
   config; revision resolved to a commit SHA for the manifest.
 - **`llama_cpp`**: GGUF weights via `llama-cpp-python==0.3.38` (optional
   `llamacpp` extra). Tokenisation stays on the pinned HF tokenizer; before
-  any inference, HF and GGUF token IDs are compared for every scored
-  string and any mismatch aborts (`ParityError`) — there is no silent
-  remapping. GGUF repo/revision are taken verbatim from config (never
-  dynamically resolved). See `docs/model_selection.md` for the verified
-  vocabulary asymmetry (HF 151,669 vs llama.cpp 151,936 logits width).
+  inference, the GGUF `n_vocab` is checked against config and HF/GGUF token
+  IDs are compared for every scored string. Default `gguf_parity: enforce`
+  aborts on any mismatch (`ParityError`) — there is no silent remapping;
+  `gguf_parity: report` records mismatch counts/samples in the manifest and
+  proceeds on HF ids (used only for the Mistral probe). GGUF repo/revision
+  are taken verbatim from config (never dynamically resolved). See
+  `docs/model_selection.md` for vocabulary facts (Qwen HF 151,669 vs
+  llama.cpp 151,936 logits width; Mistral `n_vocab` 32,768).
 
 ### Run purpose
 

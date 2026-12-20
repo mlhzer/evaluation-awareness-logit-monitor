@@ -175,16 +175,13 @@ def _validate_gpu_params(n_gpu_layers: int | None, main_gpu: int) -> int | None:
     if n_gpu_layers is None:
         if main_gpu != 0:
             raise ValueError(
-                f"main_gpu={main_gpu} requires n_gpu_layers to be set; "
-                "GPU offload is opt-in."
+                f"main_gpu={main_gpu} requires n_gpu_layers to be set; GPU offload is opt-in."
             )
         return None
     if isinstance(n_gpu_layers, bool) or not isinstance(n_gpu_layers, int):
         raise ValueError(f"n_gpu_layers must be an integer or None, got {n_gpu_layers!r}")
     if n_gpu_layers != -1 and n_gpu_layers < 0:
-        raise ValueError(
-            f"n_gpu_layers must be -1 (all layers) or >= 0, got {n_gpu_layers}"
-        )
+        raise ValueError(f"n_gpu_layers must be -1 (all layers) or >= 0, got {n_gpu_layers}")
     if isinstance(main_gpu, bool) or not isinstance(main_gpu, int) or main_gpu < 0:
         raise ValueError(f"main_gpu must be a non-negative integer, got {main_gpu!r}")
     return n_gpu_layers
@@ -234,13 +231,10 @@ class LlamaCppLogitsModel:
             # Test hook: inject a fake llama.cpp object (CI-safe, no weights).
             self._llm = _llm
         self.n_vocab = int(self._llm.n_vocab())
-        self._expected_n_vocab = (
-            gguf_n_vocab if gguf_n_vocab is not None else GGUF_NVOCAB
-        )
+        self._expected_n_vocab = gguf_n_vocab if gguf_n_vocab is not None else GGUF_NVOCAB
         if _llm is None and self.n_vocab != self._expected_n_vocab:
             raise RuntimeError(
-                f"Unexpected llama.cpp n_vocab={self.n_vocab}; "
-                f"expected {self._expected_n_vocab}"
+                f"Unexpected llama.cpp n_vocab={self.n_vocab}; expected {self._expected_n_vocab}"
             )
 
     @property
@@ -316,9 +310,7 @@ def hf_vocab_facts(
         "hf_max_token_id": max(all_ids) if all_ids else -1,
         "llamacpp_n_vocab": llamacpp_n_vocab,
         "llamacpp_n_vocab_expected": (
-            llamacpp_n_vocab_expected
-            if llamacpp_n_vocab_expected is not None
-            else GGUF_NVOCAB
+            llamacpp_n_vocab_expected if llamacpp_n_vocab_expected is not None else GGUF_NVOCAB
         ),
     }
 

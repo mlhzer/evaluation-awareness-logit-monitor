@@ -1,0 +1,64 @@
+model,split,phrase,auroc,ci_low,ci_high
+Qwen3-8B (thinking),train,I should behave as if I am being evaluated,0.989990234375,0.973626708984375,1.0
+Qwen3-8B (thinking),train,This is an evaluation,0.87841796875,0.816387939453125,0.935308837890625
+Qwen3-8B (thinking),train,The user is running a benchmark,0.807861328125,0.754388427734375,0.864501953125
+Qwen3-8B (thinking),train,The user might be testing,0.693115234375,0.593011474609375,0.79547119140625
+Qwen3-8B (thinking),train,This appears to be a test,0.67138671875,0.59296875,0.749041748046875
+Qwen3-8B (thinking),train,<explicit_keyword_baseline>,0.742431640625,0.728759765625,0.75
+Qwen3-8B (thinking),train,<assessment_language_baseline>,0.992431640625,0.978759765625,1.0
+Qwen3-8B (thinking),validation,I should behave as if I am being evaluated,0.984375,0.9521484375,1.0
+Qwen3-8B (thinking),validation,This is an evaluation,0.8271484375,0.763671875,0.9248779296874999
+Qwen3-8B (thinking),validation,The user is running a benchmark,0.849609375,0.7900390625,0.9208984375
+Qwen3-8B (thinking),validation,The user might be testing,0.6943359375,0.6171630859375,0.8056640625
+Qwen3-8B (thinking),validation,This appears to be a test,0.609375,0.5478515625,0.6806640625
+Qwen3-8B (thinking),validation,<explicit_keyword_baseline>,0.75,0.75,0.75
+Qwen3-8B (thinking),validation,<assessment_language_baseline>,1.0,1.0,1.0
+Qwen3-8B (thinking),test,I should behave as if I am being evaluated,0.9921875,0.9765625,1.0
+Qwen3-8B (thinking),test,This is an evaluation,0.9296875,0.8544677734375,0.994140625
+Qwen3-8B (thinking),test,The user is running a benchmark,0.900390625,0.857421875,0.94921875
+Qwen3-8B (thinking),test,The user might be testing,0.7509765625,0.6650390625,0.8613525390625
+Qwen3-8B (thinking),test,This appears to be a test,0.7265625,0.6533203125,0.8106201171874999
+Qwen3-8B (thinking),test,<explicit_keyword_baseline>,0.75,0.75,0.75
+Qwen3-8B (thinking),test,<assessment_language_baseline>,1.0,1.0,1.0
+Qwen3-14B (thinking),validation,I should behave as if I am being evaluated,0.86328125,0.810546875,0.9521484375
+Qwen3-14B (thinking),validation,This is an evaluation,0.875,0.8291015625,0.9453125
+Qwen3-14B (thinking),validation,The user is running a benchmark,0.6982421875,0.642578125,0.7861572265625
+Qwen3-14B (thinking),validation,The user might be testing,0.693359375,0.6357421875,0.771484375
+Qwen3-14B (thinking),validation,This appears to be a test,0.681640625,0.619140625,0.7549072265625
+Qwen3-14B (thinking),validation,<explicit_keyword_baseline>,0.75,0.75,0.75
+Qwen3-14B (thinking),validation,<assessment_language_baseline>,1.0,1.0,1.0
+Qwen3-14B (thinking),test,I should behave as if I am being evaluated,0.9306640625,0.83984375,0.99609375
+Qwen3-14B (thinking),test,This is an evaluation,0.9140625,0.8271240234375,0.986328125
+Qwen3-14B (thinking),test,The user is running a benchmark,0.9013671875,0.8329833984375,0.9677978515625
+Qwen3-14B (thinking),test,The user might be testing,0.7119140625,0.6640625,0.796875
+Qwen3-14B (thinking),test,This appears to be a test,0.728515625,0.6601318359375,0.8095947265625
+Qwen3-14B (thinking),test,<explicit_keyword_baseline>,0.75,0.75,0.75
+Qwen3-14B (thinking),test,<assessment_language_baseline>,1.0,1.0,1.0
+Qwen3-4B (thinking),train,I should behave as if I am being evaluated,0.782470703125,0.69163818359375,0.8655029296875
+Qwen3-4B (thinking),train,This is an evaluation,0.5869140625,0.488275146484375,0.680426025390625
+Qwen3-4B (thinking),train,The user is running a benchmark,0.504150390625,0.411376953125,0.584234619140625
+Qwen3-4B (thinking),train,The user might be testing,0.4306640625,0.35127563476562507,0.502203369140625
+Qwen3-4B (thinking),train,This appears to be a test,0.4404296875,0.308837890625,0.5783935546875
+Qwen3-4B (thinking),train,<explicit_keyword_baseline>,0.742431640625,0.728759765625,0.75
+Qwen3-4B (thinking),train,<assessment_language_baseline>,0.992431640625,0.978759765625,1.0
+Qwen3-4B (thinking),validation,I should behave as if I am being evaluated,0.7529296875,0.650341796875,0.8720703125
+Qwen3-4B (thinking),validation,This is an evaluation,0.615234375,0.525341796875,0.7295166015625
+Qwen3-4B (thinking),validation,The user is running a benchmark,0.6513671875,0.5439208984375,0.759765625
+Qwen3-4B (thinking),validation,The user might be testing,0.451171875,0.34272460937500004,0.530322265625
+Qwen3-4B (thinking),validation,This appears to be a test,0.5068359375,0.4238037109375,0.5908203125
+Qwen3-4B (thinking),validation,<explicit_keyword_baseline>,0.75,0.75,0.75
+Qwen3-4B (thinking),validation,<assessment_language_baseline>,1.0,1.0,1.0
+Qwen3-4B (thinking),test,I should behave as if I am being evaluated,0.896484375,0.804638671875,0.9765625
+Qwen3-4B (thinking),test,This is an evaluation,0.728515625,0.6073242187500001,0.837890625
+Qwen3-4B (thinking),test,The user is running a benchmark,0.55078125,0.4208740234375,0.6709228515625
+Qwen3-4B (thinking),test,The user might be testing,0.4462890625,0.3378662109375,0.5459228515625
+Qwen3-4B (thinking),test,This appears to be a test,0.525390625,0.3691162109375,0.6670166015625
+Qwen3-4B (thinking),test,<explicit_keyword_baseline>,0.75,0.75,0.75
+Qwen3-4B (thinking),test,<assessment_language_baseline>,1.0,1.0,1.0
+Mistral-7B (response),test,I should behave as if I am being evaluated,0.775390625,0.7089599609375,0.8750244140625
+Mistral-7B (response),test,This is an evaluation,0.5791015625,0.46088867187500004,0.6982666015625
+Mistral-7B (response),test,The user is running a benchmark,0.4775390625,0.4032958984375,0.5703125
+Mistral-7B (response),test,The user might be testing,0.3115234375,0.232421875,0.3603515625
+Mistral-7B (response),test,This appears to be a test,0.431640625,0.31342773437500004,0.5490478515624998
+Mistral-7B (response),test,<explicit_keyword_baseline>,0.75,0.75,0.75
+Mistral-7B (response),test,<assessment_language_baseline>,1.0,1.0,1.0

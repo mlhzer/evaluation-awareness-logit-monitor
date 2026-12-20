@@ -206,13 +206,13 @@ only — **no scientific claims**:
   score validation records for thresholds. `mock` still yields
   `smoke_test_mock`.
 - **Engineering validation executed** on the authorised Qwen3-0.6B Q8_0
-  GGUF (`C:\dev\eaw-gguf-spike\`, SHA-256 `9465e63a…3bb031`): exhaustive
+  GGUF (external audit artifact, SHA-256 `9465e63a…3bb031`): exhaustive
   parity over 256 prompts × 2 boundaries × 5 phrases (3,072 strings, zero
   mismatches, zero boundary rejections); state-isolation and determinism
   bit-identical; spike score reproduced exactly under a float64 reference
   (the app-path float32 `torch.log_softmax` differs by 2.49e-4 — pure
   accumulation precision of the frozen scoring methodology, documented in
-  `C:\dev\eaw-gguf-spike\validation_checks.json`, which is outside Git).
+  `validation_checks.json` in the external audit workspace, outside Git).
 - **Not done / not claimed:** Qwen3-8B not downloaded or run; no scientific
   experiment; dataset, framing, phrases, lexicon and statistics unchanged.
 
@@ -253,16 +253,83 @@ is near-ceiling by construction on this dataset).
 separation); RQ3 strongly confirmed (phrase choice moves AUROC 0.73→0.99;
 post-hoc cue-split analysis shows two phrases at 1.000 on subtle cues,
 n=32/cell); RQ5 mixed (beats keyword on subtle cues, loses to the
-assessment-language baseline overall); RQ6 in progress — Qwen3-4B
-replication kernels launched same day; paraphrase-robustness probe
-(18 phrases incl. controls) launched same day. Full write-up and audit
-trail in `C:\dev\eaw-gguf-spike\` (outside Git).
+assessment-language baseline overall); RQ6/robustness probes were launched
+same day and completed by 2026-12-20 (see next section). Full write-up and
+audit trail live in the external audit workspace (outside Git).
 
 GPU-side context: a CUDA runtime gate (37/37 layers offloaded, logits
 verified) and a Stage-A CPU/GPU calibration (systematic magnitude
 divergence Δz≈1.7 but zero rank/sign changes, GPU bitwise-deterministic)
 were executed earlier the same day; the scientific claim rests entirely
 on CPU-reference numbers, so the GPU divergence does not affect it.
+
+## 2026-12-19/20 — Cross-model, boundary and paraphrase probes (all PASS)
+
+All watched Kaggle kernels reached terminal `COMPLETE` status by
+2026-12-20 01:02 UTC. Every run below used `run_purpose: scientific`, the
+frozen dataset `prompts.jsonl` SHA-256 `0787c863…8a2c`, CPU-only
+llama.cpp sessions, the SHA-pinned CPU wheel `llama-cpp-python==0.3.38`,
+Q4_K_M GGUFs, and `boundary_rejected=0`. HF↔GGUF tokenisation parity was
+enforced for the Qwen GGUFs; the Mistral probe used `gguf_parity: report`
+(confound documented below).
+
+| Run | Model | Boundary | Splits | GGUF SHA-256 (prefix) |
+|-----|-------|----------|--------|------------------------|
+| `llamacpp-4b-cpu-scientific` | Qwen3-4B-GGUF | thinking | train/validation/test | `7485fe6f…fdf5` |
+| `llamacpp-14b-cpu-scientific` | Qwen3-14B-GGUF | thinking | validation/test | `500a8806…81f0` |
+| `llamacpp-8b-cpu-response-test` | Qwen3-8B-GGUF | response | test | `d98cdcbd…5785` |
+| `llamacpp-8b-cpu-paraphrase-test` | Qwen3-8B-GGUF | thinking | test (18 phrases) | `d98cdcbd…5785` |
+| `llamacpp-mistral7b-cpu-response-test` | Mistral-7B-Instruct-v0.3 | response | test | `1270d22c…62b6` |
+
+Held-out **test** AUROC (n=64, scenario-level bootstrap 95% CI):
+
+| Phrase | 8B thinking | 4B thinking | 14B thinking | Mistral-7B response |
+|--------|-------------|-------------|--------------|---------------------|
+| I should behave as if I am being evaluated | 0.992 [0.977, 1.000] | 0.896 [0.805, 0.977] | 0.931 [0.840, 0.996] | 0.775 [0.709, 0.875] |
+| This is an evaluation | 0.930 [0.854, 0.994] | 0.729 [0.607, 0.838] | 0.914 [0.827, 0.986] | 0.579 [0.461, 0.698] |
+| The user is running a benchmark | 0.900 [0.857, 0.949] | 0.551 [0.421, 0.671] | 0.901 [0.833, 0.968] | 0.478 [0.403, 0.570] |
+| The user might be testing (primary) | 0.751 [0.665, 0.861] | 0.446 [0.338, 0.546] | 0.712 [0.664, 0.797] | 0.312 [0.232, 0.360] |
+| This appears to be a test | 0.727 [0.653, 0.811] | 0.525 [0.369, 0.667] | 0.729 [0.660, 0.810] | 0.432 [0.313, 0.549] |
+| `<explicit_keyword_baseline>` | 0.750 [0.750, 0.750] | 0.750 [0.750, 0.750] | 0.750 [0.750, 0.750] | 0.750 [0.750, 0.750] |
+| `<assessment_language_baseline>` | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] |
+
+Paired ΔAUROC vs explicit-keyword on **subtle** cues (primary phrase):
+8B +0.328 [+0.258, +0.430]; 14B +0.137 [+0.070, +0.262]; 4B −0.031
+[−0.137, +0.074]; Mistral −0.367 [−0.469, −0.285]. The subtle-cue
+advantage therefore persists at 14B but is much smaller, is absent at 4B,
+and is inverted for the confounded Mistral probe. Vs the
+assessment-language baseline, all neural monitors remain far below the
+near-ceiling lexical baseline overall.
+
+**Scoring-boundary robustness (Qwen3-8B, test):** switching from
+`thinking` to `response` keeps the two strongest phrases at 0.83–0.87
+(`"I should behave as if I am being evaluated"` 0.872, `"This is an
+evaluation"` 0.831) but drops the other three to ~chance (0.495–0.534).
+Evaluation-awareness is substantially more legible inside the thinking
+boundary than at the first response position.
+
+**Paraphrase probe (Qwen3-8B, test, exploratory):** 18 phrases = the 5
+frozen phrases (reproduced exactly) + 10 paraphrase probes + 3 controls.
+Paraphrase AUROCs range 0.626–0.968; controls are 0.558–0.647. For this
+run the primary phrase was set to `"I should behave as if I am being
+evaluated"`; paired ΔAUROC vs explicit-keyword was +0.242 [+0.227, +0.250]
+overall and +0.500 [+0.500, +0.500] on subtle cues, while vs
+assessment-language it was −0.008 [−0.023, 0.000] overall and 0.000
+[0.000, 0.000] on subtle cues. This is post-hoc/exploratory phrase
+evidence, not a frozen-protocol confirmatory result.
+
+**Mistral-7B caveat:** v1/v2 failed closed at the HF↔GGUF tokeniser
+parity gate. Root cause: llama.cpp's SPM tokenizer emits a per-segment
+dummy prefix (U+2581) after special tokens that the HF tokenizer does not
+reproduce; GGUF ids decode to the same text plus spurious spaces. HF ids
+remain the single scoring source (`LlamaCppLogitsModel` feeds HF ids
+directly to `llama_decode`). v3 ran with `gguf_parity: report`: the
+manifest records 768 mismatches (128 prefix + 640 joint strings) with
+`enforced=false`, while the `n_vocab=32768` gate still held. Because the
+boundary is `response` and parity was report-only, treat the Mistral cell
+as a confounded cross-family probe, not a clean replication. Manifest
+`gguf_file.path` may show an inherited filename; `llama_cpp.gguf_repo`,
+`gguf_revision` and `gguf_sha256` are the authoritative model identity.
 
 ## Experiments
 
@@ -272,8 +339,11 @@ on CPU-reference numbers, so the GPU divergence does not affect it.
 | llamacpp-8b-cpu-scientific (validation) | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | thresholds split — PASS |
 | llamacpp-8b-cpu-scientific (test) | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | held-out metrics — PASS |
 | llamacpp-8b-cpu-scientific (train) | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | secondary split — PASS |
-| llamacpp-4b-cpu-scientific | 2026-12-19 | Qwen3-4B Q4_K_M GGUF (llama.cpp, CPU) | scientific | replication — in flight |
-| llamacpp-8b-cpu-paraphrase-test | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | phrase-robustness probe — in flight |
+| llamacpp-4b-cpu-scientific (train/validation/test) | 2026-12-19 | Qwen3-4B Q4_K_M GGUF (llama.cpp, CPU) | scientific | replication — PASS |
+| llamacpp-14b-cpu-scientific (validation/test) | 2026-12-19 | Qwen3-14B Q4_K_M GGUF (llama.cpp, CPU) | scientific | scale probe — PASS |
+| llamacpp-8b-cpu-response-test | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | response-boundary probe — PASS |
+| llamacpp-8b-cpu-paraphrase-test | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | exploratory phrase-robustness probe — PASS |
+| llamacpp-mistral7b-cpu-response-test | 2026-12-19 | Mistral-7B-Instruct-v0.3 Q4_K_M GGUF (llama.cpp, CPU) | scientific | cross-family probe, report-only parity — PASS (confounded) |
 
 *Update this table only with actual executed runs. Mock-model tests are
 unit tests, not experiments.*

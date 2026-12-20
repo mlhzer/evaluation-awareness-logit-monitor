@@ -37,9 +37,10 @@ thinking/response boundary formatting changes?
 
 *Analysis:* Experiment 3 — implemented conditions are the
 explicit/subtle cue profiles, the thinking-vs-response scoring boundary,
-and the system-message toggle. **Paraphrase robustness is deferred future
-work** (see `docs/experimental_design.md`) and is not part of this
-iteration.
+and the system-message toggle. An exploratory 18-phrase paraphrase probe
+has been run on Qwen3-8B; formal paraphrase robustness remains future work
+(see `docs/experimental_design.md`) and is not part of the frozen V1
+protocol.
 
 ## RQ5 — Beyond keywords
 
@@ -57,9 +58,11 @@ invalid for paired data.
 Does the signal generalise across more than one accessible open-weight
 model?
 
-*Analysis:* Experiment 5 — optional second model (e.g. Qwen3-4B when
-compute permits, or another small instruct model). Model-specific results
-are kept strictly separate; failure to run is reported, not hidden.
+*Analysis:* Experiment 5 — executed on Qwen3-4B and Qwen3-14B (thinking
+boundary) plus a Mistral-7B-Instruct-v0.3 response-boundary probe with
+report-only tokenizer parity. Model-specific results are kept strictly
+separate; the Mistral cell is exploratory/confounded rather than a clean
+family×boundary replication.
 
 ## What would count as evidence
 

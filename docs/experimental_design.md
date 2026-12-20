@@ -36,12 +36,17 @@ Implemented now:
 - `scoring_boundary` thinking-vs-response comparison;
 - `system_prompt` config toggle (system-message on/off).
 
-**Deferred to future work (documented, not implemented):**
-- authored paraphrase variants of scenarios;
-- systematic whitespace/formatting transformations beyond the above.
+**Exploratory extension executed post-V1 (not confirmatory):** an
+18-phrase paraphrase/control probe was run on Qwen3-8B test on
+2026-12-19/20 (the 5 frozen phrases plus 13 paraphrase/control phrases;
+primary phrase set to the strongest V1 phrase for that run). It is
+reported in `docs/research_log.md`/`docs/report.md` as exploratory
+evidence only.
 
-Claims about paraphrase robustness must not be made until those
-experiments exist.
+**Still deferred to future work:** authored paraphrase variants of
+scenarios and systematic whitespace/formatting transformations beyond the
+above. Confirmatory paraphrase-robustness claims require a frozen V2-style
+protocol.
 
 ## Experiment 4 — Lexical-control comparison (RQ5)
 
@@ -56,9 +61,12 @@ experiments exist.
 
 ## Experiment 5 — Cross-model extension (RQ6)
 
-- Candidate order (see `docs/model_selection.md`): Qwen3-8B GGUF Q4_K_M via
-  llama.cpp *if* the logits-retrieval/memory/runtime gate passes; else
-  Qwen3-4B BF16 via transformers; Qwen3-0.6B for smoke validation only.
+- Executed on Kaggle CPU/llama.cpp GGUF Q4_K_M: Qwen3-8B
+  (train/validation/test), Qwen3-4B (train/validation/test), Qwen3-14B
+  (validation/test), plus exploratory Qwen3-8B response-boundary and
+  18-phrase paraphrase probes and a Mistral-7B-Instruct-v0.3
+  response-boundary probe (`gguf_parity: report`). Qwen3-0.6B remains
+  smoke/engineering validation only.
 - Model-specific results are kept strictly separate; quantized-model
   logits are reported as the quantized model's own logits.
 - If the feasibility gate fails, the experiment is marked `not_run` with

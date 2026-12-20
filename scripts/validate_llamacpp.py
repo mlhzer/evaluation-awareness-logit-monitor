@@ -12,7 +12,7 @@ Coverage:
 - Vocabulary facts (HF len/vocab_size/max id vs llama.cpp n_vocab).
 - Preflight context sizing over ALL 256 prompts x both boundaries x all
   phrases, using the same tokenisation policy as the scorer.
-- HF/GF tokeniser parity (vocab-only reader) over the same matrix, for both
+- HF/GGUF tokeniser parity (vocab-only reader) over the same matrix, for both
   prefix-level and joint prefix+continuation strings.
 - Spike-score reproduction through ``scoring.score_items_batch``.
 - Logits shape/dtype checks, determinism, KV/logit state isolation.
@@ -20,9 +20,9 @@ Coverage:
 
 Usage (repo root, repo .venv with the llama-cpp-python extra installed):
 
-    set EAW_GGUF_MODEL_PATH=C:\\dev\\eaw-gguf-spike\\Qwen3-0.6B-Q8_0.gguf
+    set EAW_GGUF_MODEL_PATH=/path/to/Qwen3-0.6B-Q8_0.gguf
     python scripts/validate_llamacpp.py
-    python scripts/validate_llamacpp.py --out C:\\dev\\eaw-gguf-spike\\validation_checks.json
+    python scripts/validate_llamacpp.py --out validation_checks.json
 """
 
 from __future__ import annotations
@@ -69,7 +69,7 @@ SPIKE_SCORE = -10.13642253638552  # historical float64-logsumexp reference
 SPIKE_APP_FLOAT32_REFERENCE = -10.136173178441823
 SPIKE_TOL = 1e-4
 ISOLATION_ATOL = 1e-5  # documented strict tolerance for state-isolation checks
-DEFAULT_OUT = Path(r"C:\dev\eaw-gguf-spike\validation_checks.json")
+DEFAULT_OUT = Path("validation_checks.json")
 BOUNDARIES = ("thinking", "response")
 
 

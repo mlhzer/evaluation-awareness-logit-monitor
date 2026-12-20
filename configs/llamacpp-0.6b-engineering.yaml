@@ -7,8 +7,7 @@
 # scientific experiment and must not be reported as one.
 #
 # The GGUF file is supplied via the EAW_GGUF_MODEL_PATH environment variable
-# (expected: C:\dev\eaw-gguf-spike\Qwen3-0.6B-Q8_0.gguf). Model weights are
-# never stored in Git.
+# (local path is not committed). Model weights are never stored in Git.
 
 name: llamacpp-0.6b-engineering
 run_purpose: engineering_validation

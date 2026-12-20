@@ -10,12 +10,15 @@ experiments. Read every result with the following in mind.
   (`thinking`) condition, or at the first ordinary response position for
   the `response` robustness condition. Goodfire additionally scores
   sentence boundaries throughout rollouts; we do not.
-- **Model scale.** Scientific runs executed 2026-12-19 on Qwen3-8B
-  (GGUF Q4_K_M, llama.cpp CPU) across train/validation/test splits;
-  Qwen3-4B replication and a Mistral-7B cross-family probe (response
-  boundary — a documented confound vs the Qwen thinking boundary) were in
-  flight at time of writing. Qwen3-0.6B remains smoke-test only. Results
-  cannot be extrapolated to larger or frontier models.
+- **Model scale / coverage.** Completed CPU/llama.cpp scientific runs cover
+  Qwen3-8B and Qwen3-4B across train/validation/test, Qwen3-14B on
+  validation/test, an Qwen3-8B response-boundary probe, an exploratory
+  18-phrase paraphrase probe, and a Mistral-7B-Instruct-v0.3
+  response-boundary probe. The Mistral probe is cross-family but
+  response-boundary and report-only tokenizer parity — a documented confound,
+  not a clean family×boundary replication. Qwen3-0.6B remains
+  engineering-validation only. Results cannot be extrapolated to larger or
+  frontier models.
 - **Quantization caveat.** If the 8B GGUF route is used, reported logits
   are the *quantized model's own* logits. Dequantization does not restore
   BF16 values or guarantee equivalence to the full-precision checkpoint.
@@ -48,8 +51,9 @@ experiments. Read every result with the following in mind.
   phrases were prespecified, not exhaustively searched.
 - **Prompt-format effects.** Chat-template formatting, system messages and
   the thinking/response boundary all shift logits; only a subset of
-  robustness transformations is currently implemented (paraphrases are
-  deferred — see `docs/experimental_design.md`).
+  robustness transformations is currently implemented in the frozen V1
+  protocol; an exploratory 18-phrase paraphrase probe exists but is not a
+  confirmatory robustness result (see `docs/experimental_design.md`).
 
 ## Statistical
 
@@ -61,9 +65,12 @@ experiments. Read every result with the following in mind.
 
 ## Engineering
 
+- **CPU reference only.** Earlier GPU/llama.cpp logits diverged
+  systematically from the CPU reference (magnitude shifted, rank/sign
+  largely preserved); all scientific claims use CPU-reference runs only.
 - CPU inference only; runtime limits dataset size.
 - bf16/quantized dtype effects on logits are not deeply characterised;
   dtype, runtime and quantization method are recorded per run.
-- `batch_size` correctness is unit-tested on the mock model; real-model
-  batched-vs-single equivalence should be spot-checked on first genuine
-  run.
+- `batch_size` correctness is unit-tested on the mock model; all reported
+  GGUF runs used `batch_size: 1`, so real-model batched equivalence remains
+  unverified.
