@@ -45,6 +45,29 @@ def _run_split(manifest: dict[str, Any]) -> str:
     )
 
 
+def _model_revision(manifest: dict[str, Any]) -> Any:
+    """Return the revision that belongs with the displayed model id.
+
+    llama.cpp runs sometimes store the Hugging Face repo as ``model_id`` and
+    the GGUF commit as ``model.revision``. When the tokenizer repo is the same
+    Hugging Face id, the Hugging Face tokenizer revision is the matching
+    identity; GGUF repo and revision remain on their own line.
+    """
+    model = manifest.get("model") or {}
+    model_id = model.get("model_id")
+    tokenizer_id = manifest.get("tokenizer_id")
+    tokenizer_revision = manifest.get("tokenizer_revision")
+    if (
+        model.get("runtime") == "llama_cpp"
+        and model_id
+        and tokenizer_id
+        and model_id == tokenizer_id
+        and tokenizer_revision
+    ):
+        return tokenizer_revision
+    return model.get("revision")
+
+
 def _metric_rows(
     manifest: dict[str, Any], metrics: dict[str, Any]
 ) -> list[tuple[str, dict[str, Any]]]:
@@ -159,7 +182,7 @@ def _append_run_section(lines: list[str], mpath: Path, manifest: dict[str, Any])
         lines.append(f"- Run purpose: `{manifest['run_purpose']}`")
     lines += [
         f"- Model: `{manifest.get('model', {}).get('model_id')}` "
-        f"(revision `{manifest.get('model', {}).get('revision')}`)",
+        f"(revision `{_model_revision(manifest)}`)",
         f"- Device/dtype: `{manifest.get('model', {}).get('device')}` / "
         f"`{manifest.get('model', {}).get('dtype')}`",
         f"- Dataset SHA-256: `{str(manifest.get('dataset', {}).get('sha256'))[:16]}…`",
@@ -287,6 +310,9 @@ def generate_report(results_root: Path, output: Path) -> Path:
         "`paired_comparisons.json`, `contexts.json`, `figures/`) are generated",
         "locally under `results/runs/` and intentionally not committed. Values",
         "above are reproduced from those files; no measurements are invented.",
+        "Completed Kaggle scientific manifests recorded `git_sha: unknown`",
+        "because those sessions were not git working trees. Dataset and GGUF",
+        "hashes identify those runs. See `docs/reproduction.md`.",
         "Committed summary tables and figures live under `results/tables/` and",
         "`results/figures/`. See `docs/reproduction.md` for the frozen configs.",
         "",

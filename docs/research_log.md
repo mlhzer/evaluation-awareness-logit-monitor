@@ -11,7 +11,7 @@ No results are recorded here that were not produced by a real execution.
   metrics, statistics, dataset builder, runner, report.
 - Dataset: 64 scenarios × 4 framings = 256 prompts.
 - Offline test suite written against deterministic mock models.
-- Private GitHub repository created; initial commit `c44cee9` pushed.
+- Private GitHub repository created; initial commit `426176d` pushed.
 
 **Correction:** an earlier version of this log stated that the
 "architecture and milestone plan [was] approved by project owner" and that
@@ -171,12 +171,12 @@ inference**:
 
 None of these changes touches the dataset, framing templates, primary
 phrase, scoring mathematics, or statistical protocol. Verification:
-committed on `fix/pre-experiment-audit` and **merged to `main` via PR #1**
-(merge commit `37c7747`).
+committed on `fix/pre-experiment-audit` and **merged to `main`**
+(merge commit `00536f0`).
 
 ## 2026-12-09: llama.cpp runtime integration and engineering validation (V1 milestone)
 
-Branch `feat/llama-cpp-runtime` (base `main@37c7747`). Engineering work
+Branch `feat/llama-cpp-runtime` (base `main@00536f0`). Engineering work
 only, **no scientific claims**:
 
 - **Backend:** new `eval_awareness/llamacpp_backend.py` adapts a GGUF model
@@ -222,7 +222,7 @@ All runs executed on Kaggle **CPU-only** sessions (zero GPU quota) using
 the hash-pinned CPU wheel `llama-cpp-python==0.3.38`
 (SHA-256 `768ca243…7434`, verified zero CUDA members) and
 `Qwen3-8B-Q4_K_M.gguf` (SHA-256 `d98cdcbd…5785`). Source snapshot
-`a1e0931` hash-verified inside each kernel; frozen dataset
+`240d1ff`, matching the tree hash-verified inside each kernel; frozen dataset
 `prompts.jsonl` SHA-256 `0787c863…8a2c`. `run_purpose: scientific`,
 `scoring_boundary: thinking`, 5 phrases, Youden thresholds derived on
 the validation split only (verified byte-identical across runs),
@@ -364,6 +364,28 @@ reproducibility gaps, not new scientific measurements:
 - RQ documentation now matches the executed analyses: V1 reports
   per-phrase AUROC, not rank correlation; domain-stratified tables and
   system-message scientific runs were not executed.
+
+No dataset, phrase, threshold, scoring boundary or scientific number was
+changed.
+
+## 2026-12-20: Public framing and remaining provenance corrections
+
+A second public-snapshot pass corrected presentation and provenance
+issues. No new model runs were executed:
+
+- Public description now treats the completed Qwen3-4B/8B/14B work as a
+  controlled-dataset study of an initial-context logit monitor. It is
+  still not a Goodfire replication and not a mental-state measure.
+- Research-log commit citations now point at the current `main` history:
+  merge `00536f0`, source snapshot `240d1ff`, initial commit `426176d`.
+- Report generation now prints the Hugging Face tokenizer revision when a
+  llama.cpp run labels the model with the Hugging Face repo id. The
+  Mistral probe keeps its GGUF repo, revision and SHA-256 on the weight
+  identity lines. Metrics are unchanged.
+- Completed Kaggle scientific manifests still record `git_sha: unknown`
+  because those sessions were not git checkouts. Historical hashes were
+  not rewritten. See `docs/reproduction.md`.
+- `.pre-commit-config.yaml` now pins ruff `v0.17.6`, matching CI.
 
 No dataset, phrase, threshold, scoring boundary or scientific number was
 changed.

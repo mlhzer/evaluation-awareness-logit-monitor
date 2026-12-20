@@ -19,6 +19,7 @@ from eval_awareness.mock_model import make_mock_pair
 from eval_awareness.monitors import InitialContextMonitor
 from eval_awareness.prompts import PRIMARY_PHRASE
 from eval_awareness.runner import (
+    _git_sha,
     _paired_delta,
     _rows_for_split,
     _select_scenarios,
@@ -384,3 +385,8 @@ def test_paired_delta_excludes_noncommon_samples():
     # so sc2 contributes no paired samples at all
     assert out["n_common_samples"] == 10  # sc1,sc3,sc4,sc5,sc6 x 2 conditions
     assert out["n_excluded_samples"] == 2  # sc2-0, sc2-1 valid only for B
+
+
+def test_git_sha_prefers_explicit_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("EAW_GIT_SHA", "240d1ff6b1150c9cfff69f5cb0ce6d2a009ff372")
+    assert _git_sha() == "240d1ff6b1150c9cfff69f5cb0ce6d2a009ff372"

@@ -1,6 +1,6 @@
 # Limitations
 
-This is an **exploratory pilot**, not a replication of the Goodfire
+This is a **controlled-dataset study**, not a replication of the Goodfire
 experiments. Read every result with the following in mind.
 
 ## Method scope

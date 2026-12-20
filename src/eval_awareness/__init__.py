@@ -1,4 +1,4 @@
-"""Evaluation-awareness logit monitor: a small-scale controlled-dataset pilot.
+"""Evaluation-awareness logit monitor: a controlled-dataset study.
 
 This package scores the conditional log-probability of prespecified
 evaluation-aware phrases at the initial assistant-generation position of

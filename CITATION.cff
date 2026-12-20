@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this software or dataset, please cite it as below."
-title: "A Small-Scale Controlled-Dataset Pilot of Logit-Based Evaluation-Awareness Monitoring"
+title: "A Controlled-Dataset Study of Logit-Based Evaluation-Awareness Monitoring"
 authors:
   - family-names: "El Houazer"
     given-names: "Mohamed"
@@ -13,7 +13,7 @@ abstract: >-
   prespecified evaluation-aware phrase provide a useful signal for
   distinguishing evaluation-framed from deployment-framed prompts, and how
   robust that signal is to phrase choice, prompt framing, and model
-  selection. This is a controlled-dataset pilot of an initial-context
+  selection. This is a controlled-dataset study of an initial-context
   monitor, not a replication of the Goodfire rollout experiments.
 keywords:
   - evaluation awareness

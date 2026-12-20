@@ -56,8 +56,15 @@ before re-running those splits.
 Do not trust a local GGUF filename. The 4B and Mistral manifests inherited a
 `Qwen3-8B-Q4_K_M.gguf` path string; identity is repo + revision + SHA-256.
 
-The original scientific executions ran on Kaggle CPU sessions. Per-run
-artifacts under `results/runs/` are gitignored; committed summaries are in
+The original scientific executions ran on Kaggle CPU sessions. Those
+notebooks were not git working trees, so the completed scientific
+manifests recorded `environment.git_sha` as `unknown`. That field was
+left unchanged. Do not invent a commit hash for those historical runs.
+Source identity is snapshot `240d1ff`, matching the tree hash-verified
+inside each kernel, the dataset
+SHA-256 above, and the GGUF SHA-256 values in the table. Later local
+runs can set `EAW_GIT_SHA` when git is unavailable. Per-run artifacts
+under `results/runs/` are gitignored; committed summaries are in
 `docs/report.md`, `docs/research_log.md`, `results/tables/` and
 `results/figures/`.
 

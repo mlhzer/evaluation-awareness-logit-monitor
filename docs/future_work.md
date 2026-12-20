@@ -9,7 +9,7 @@ confirmatory experiment.
 - **Expanded phrase family.** The 18-phrase paraphrase/control probe on
   Qwen3-8B is exploratory. Confirmatory paraphrase claims need a frozen
   phrase list chosen before test inspection.
-- **Domain-stratified reporting.** Harder domains in the current pilot
+- **Domain-stratified reporting.** Harder domains in the current dataset
   include mathematics, logical reasoning and general knowledge. A V2 report
   could prespecify domain tables.
 - **Calibration as a first-class output.** Platt scaling on the validation

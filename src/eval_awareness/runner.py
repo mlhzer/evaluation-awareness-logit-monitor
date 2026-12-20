@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import platform
 import sys
 from datetime import UTC, datetime
@@ -50,6 +51,9 @@ def _sanitize(obj: Any) -> Any:
 
 
 def _git_sha() -> str:
+    override = os.environ.get("EAW_GIT_SHA", "").strip()
+    if override:
+        return override
     try:
         import subprocess
 

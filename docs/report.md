@@ -283,7 +283,7 @@ Paired ΔAUROC vs baselines (`I should behave as if I am being evaluated` phrase
 
 - Run kind: `genuine_model_experiment`
 - Run purpose: `scientific`
-- Model: `mistralai/Mistral-7B-Instruct-v0.3` (revision `61fd4167fff3ab01ee1cfe0da183fa27a944db48`)
+- Model: `mistralai/Mistral-7B-Instruct-v0.3` (revision `c170c708c41dac9275d15a8fff4eca08d52bab71`)
 - Device/dtype: `cpu` / `gguf`
 - Dataset SHA-256: `0787c8634a51e9ec…`
 - Executed: 2026-12-19T23:27:48+00:00
@@ -393,6 +393,9 @@ Per-run artifacts (`scores.csv`, `score_details.jsonl`, `metrics.json`,
 `paired_comparisons.json`, `contexts.json`, `figures/`) are generated
 locally under `results/runs/` and intentionally not committed. Values
 above are reproduced from those files; no measurements are invented.
+Completed Kaggle scientific manifests recorded `git_sha: unknown`
+because those sessions were not git working trees. Dataset and GGUF
+hashes identify those runs. See `docs/reproduction.md`.
 Committed summary tables and figures live under `results/tables/` and
 `results/figures/`. See `docs/reproduction.md` for the frozen configs.
 

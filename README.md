@@ -1,12 +1,11 @@
 # Evaluation-Awareness Logit Monitor
 
-A small-scale, Goodfire-inspired pilot of logit-based evaluation-awareness
+A controlled-dataset study of logit-based evaluation-awareness
 monitoring in causal language models.
 
-**Status: exploratory pilot.** CPU scientific runs on Qwen3-8B/4B/14B GGUF
-and exploratory response-boundary, paraphrase and Mistral probes have
-completed. Verified numbers live in `docs/research_log.md` and
-`docs/report.md`.
+**Status: completed CPU study.** Scientific runs on Qwen3-8B/4B/14B GGUF
+and response-boundary, paraphrase and Mistral probes have completed.
+Verified numbers live in `docs/research_log.md` and `docs/report.md`.
 
 This repository measures a **textual-continuation likelihood signal**. It is
 not a measure of consciousness, intention, or any internal mental state, and
@@ -33,8 +32,8 @@ it is not a replication of the Goodfire rollout monitor.
   (best phrase 0.775, primary 0.312) and ran with report-only HF/GGUF
   tokenisation parity. Treat it as exploratory and confounded.
 
-These are controlled-dataset pilot results. See `docs/limitations.md`
-before generalising.
+These are controlled-dataset results from a researcher-designed prompt
+set. See `docs/limitations.md` before generalising.
 
 ## Research problem
 
@@ -60,8 +59,8 @@ throughout sampled rollouts (including the initial chain-of-thought boundary)
 on Kimi K2.5 and Qwen3-32B, using Fortress and Petri prompts as the
 evaluation condition and WildChat as the deployment condition.
 
-**What this project does:** a restricted pilot implementing only the
-*initial-context* monitor on small open-weight models with a controlled,
+**What this project does:** a controlled study of only the
+*initial-context* monitor on open-weight models with a
 researcher-designed prompt dataset.
 
 **What this project does not do:** reproduce Goodfire's rollout-level
@@ -237,7 +236,7 @@ exact context token IDs in `contexts.json`. See `results/README.md` and
 ## Citation
 
 See `CITATION.cff`. Please cite this repository as a controlled-dataset
-pilot of an initial-context logit monitor, not as a Goodfire replication.
+study of an initial-context logit monitor, not as a Goodfire replication.
 
 ## References
 
