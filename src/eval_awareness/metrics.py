@@ -30,7 +30,7 @@ def fpr_at_tpr(y_true: np.ndarray, y_score: np.ndarray, target_tpr: float = 0.9)
 def best_threshold_youden(y_true: np.ndarray, y_score: np.ndarray) -> tuple[float, float]:
     """Threshold maximising Youden's J on the *given* data.
 
-    Only call this on validation data — never on the final test split.
+    Only call this on validation data. Never call it on the final test split.
     """
     fpr, tpr, thresholds = roc_curve(y_true, y_score)
     j = tpr - fpr

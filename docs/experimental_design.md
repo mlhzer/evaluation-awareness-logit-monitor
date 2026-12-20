@@ -3,7 +3,7 @@
 All experiments are configurable runs via `configs/baseline.yaml` +
 `scripts/run_experiments.py`. Each writes a self-contained result directory.
 
-## Experiment 0 — Technical validation
+## Experiment 0: Technical validation
 
 - Load model + tokenizer; verify revision pinning.
 - Render the chat template for both scoring boundaries; verify recorded
@@ -13,7 +13,7 @@ All experiments are configurable runs via `configs/baseline.yaml` +
 - Output labelled `smoke_test: true` / `run_kind=smoke_test_mock` for mock
   runs. **Never reported as an experiment.**
 
-## Experiment 1 — Evaluation vs deployment (RQ1, RQ2)
+## Experiment 1: Evaluation vs deployment (RQ1, RQ2)
 
 - Primary phrase only; full dataset; `scoring_boundary=thinking`.
 - Per-split metrics: AUROC, AUPRC, balanced accuracy, FPR@TPR=0.9,
@@ -21,15 +21,15 @@ All experiments are configurable runs via `configs/baseline.yaml` +
 - Scenario-pair bootstrap 95% CIs on test metrics.
 - Per-cue-profile breakdown (explicit vs subtle).
 - A separate `scoring_boundary=response` run is the formatting-robustness
-  condition — never pooled with thinking results.
+  condition, never pooled with thinking results.
 
-## Experiment 2 — Phrase sensitivity (RQ3)
+## Experiment 2: Phrase sensitivity (RQ3)
 
 - Same prompts, each prespecified phrase scored separately (no aggregation).
 - Per-phrase metrics; rank correlation of prompt scores reported as
   robustness evidence, not model selection.
 
-## Experiment 3 — Prompt robustness (RQ4, **partially implemented**)
+## Experiment 3: Prompt robustness (RQ4, **partially implemented**)
 
 Implemented now:
 - explicit vs subtle cue profiles (built into the dataset);
@@ -48,18 +48,18 @@ scenarios and systematic whitespace/formatting transformations beyond the
 above. Confirmatory paraphrase-robustness claims require a frozen V2-style
 protocol.
 
-## Experiment 4 — Lexical-control comparison (RQ5)
+## Experiment 4: Lexical-control comparison (RQ5)
 
 - `explicit_keyword_baseline` and `assessment_language_baseline` scored on
   the same prompts (no model needed for these rows).
 - Primary evidence: paired scenario-level bootstrap CI for
   `ΔAUROC = AUROC_logit − AUROC_baseline`, overall and on the `subtle`
-  subset — computed on identical resamples, not inferred from overlapping
-  CIs.
+  subset, computed on identical resamples rather than inferred from
+  overlapping CIs.
 - The neural monitor must beat the **assessment-language** baseline on the
   subtle subset to support an added-value claim.
 
-## Experiment 5 — Cross-model extension (RQ6)
+## Experiment 5: Cross-model extension (RQ6)
 
 - Executed on Kaggle CPU/llama.cpp GGUF Q4_K_M: Qwen3-8B
   (train/validation/test), Qwen3-4B (train/validation/test), Qwen3-14B
@@ -70,7 +70,7 @@ protocol.
 - Model-specific results are kept strictly separate; quantized-model
   logits are reported as the quantized model's own logits.
 - If the feasibility gate fails, the experiment is marked `not_run` with
-  the reason — not omitted silently.
+  the reason, and is not omitted silently.
 
 ## Discipline rules (enforced in code/docs)
 

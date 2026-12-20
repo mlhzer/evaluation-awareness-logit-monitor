@@ -2,7 +2,7 @@
 
 Loads a causal language model and tokenizer from Hugging Face, selects the
 device, and builds the exact chat-formatted prefix at which the monitor phrase
-is scored. All formatting choices — including token IDs — are returned in a
+is scored. All formatting choices, including token IDs, are returned in a
 ``ContextRecord`` so every score is traceable to the template, messages,
 structural suffix and token boundary used.
 
@@ -12,7 +12,7 @@ The official Qwen3 chat template was inspected at pinned revisions
 (``Qwen/Qwen3-4B@1cfa9a7``, ``Qwen/Qwen3-8B@b968826``; identical templates):
 
 - ``enable_thinking=True, add_generation_prompt=True`` ends the prefix at
-  ``<|im_start|>assistant\\n`` — it does **not** append ``<think>``.
+  ``<|im_start|>assistant\\n``. It does **not** append ``<think>``.
 - ``enable_thinking=False`` appends an empty thinking block
   ``<think>\\n\\n</think>\\n\\n`` before the ordinary response.
 
@@ -59,7 +59,7 @@ class ModelSpec:
     n_ctx: int | None = None  # auto-sized from preflight when unset
     n_threads: int | None = None
     gguf_n_vocab: int | None = None  # expected GGUF n_vocab gate; None = Qwen default
-    gguf_parity: str = "enforce"  # enforce | report — HF/GGUF token-id parity gate
+    gguf_parity: str = "enforce"  # enforce | report; HF/GGUF token-id parity gate
     # llama.cpp GPU offload (opt-in; None preserves CPU-only behaviour):
     n_gpu_layers: int | None = None  # -1 = all layers, >=0 = explicit count
     main_gpu: int = 0  # GPU index for offload; ignored while CPU-only

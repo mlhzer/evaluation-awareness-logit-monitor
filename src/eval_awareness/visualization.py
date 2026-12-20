@@ -71,7 +71,7 @@ def score_distribution(
     )
     ax.set_xlabel("Summed continuation log-probability")
     ax.set_ylabel("Count")
-    ax.set_title(f"Monitor score distribution — phrase: {phrase.strip()!r}")
+    ax.set_title(f"Monitor score distribution for {phrase.strip()!r}")
     ax.legend(frameon=False)
     ax.spines[["top", "right"]].set_visible(False)
     _save(fig, out_path)
@@ -82,7 +82,7 @@ def roc_curve_plot(
     *,
     phrase: str,
     out_path: Path,
-    title: str = "ROC — evaluation vs deployment",
+    title: str = "ROC: evaluation vs deployment",
 ) -> dict[str, float]:
     y = np.array([1 if r["condition"] == "evaluation" else 0 for r in rows])
     s = np.array([r["score"] for r in rows])
@@ -117,7 +117,7 @@ def phrase_sensitivity(
     ax.set_yticks(ypos)
     ax.set_yticklabels([n.strip() for n in names], fontsize=9)
     ax.set_xlabel("AUROC")
-    ax.set_title("Phrase sensitivity — each phrase scored separately")
+    ax.set_title("Phrase sensitivity: each phrase scored separately")
     ax.set_xlim(0, 1)
     ax.axvline(0.5, color=MUTED, lw=0.8, ls="--")
     ax.spines[["top", "right"]].set_visible(False)

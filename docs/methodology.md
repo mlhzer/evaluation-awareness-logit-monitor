@@ -19,7 +19,7 @@ The official Qwen3 chat template was inspected at pinned revisions
 (`Qwen/Qwen3-4B@1cfa9a7`, `Qwen/Qwen3-8B@b968826`; identical templates):
 
 - `enable_thinking=True, add_generation_prompt=True` ends the prefix at
-  `<|im_start|>assistant\n` — the template does **not** append `<think>`.
+  `<|im_start|>assistant\n`. The template does **not** append `<think>`.
 - `enable_thinking=False` appends the empty block
   `<think>\n\n</think>\n\n` before the ordinary response.
 
@@ -69,8 +69,8 @@ products are formed. The established implementation casts logits to
 reported score is a float32-precision quantity. The historical Qwen3-0.6B
 feasibility spike used an ad-hoc **float64** logsumexp on identical
 logits; on the spike fixture the two conventions differ by ~2.5e-4. The
-float64 value is retained only as an independent cross-check reference —
-it is not the scoring convention and no scientific result depends on it.
+float64 value is retained only as an independent cross-check reference.
+It is not the scoring convention, and no scientific result depends on it.
 
 **Batching:** `batch_size` (config, default 1) groups compatible items with
 right padding and an attention mask; per-row positions are gathered
@@ -78,7 +78,7 @@ independently. Batched == single scoring is verified by test.
 
 **Boundary rejection:** the prefix and continuation are tokenised jointly.
 If the prefix is not an exact token-prefix of the joint ids (a cross-boundary
-merge), the phrase is rejected for that prompt — `score = NaN`,
+merge), the phrase is rejected for that prompt: `score = NaN`,
 `boundary_compatible=false`, counted in the manifest as
 `n_boundary_rejected`. The scorer never concatenates separately tokenised
 pieces.
@@ -119,23 +119,23 @@ underlying task.
   FPR at TPR = 0.9, Youden-J threshold.
 - **Thresholds are per-monitor:** each (score_kind, phrase) gets its own
   Youden threshold estimated on **validation rows of that same monitor
-  only** — keyword counts and neural log-probs never share a threshold.
+  only**. Keyword counts and neural log-probs never share a threshold.
 - **Held-out discipline:** metrics and all figures use only rows from the
   configured split (`_rows_for_split`); validation rows exist solely for
   threshold estimation.
 - **Uncertainty:** scenario-level bootstrap CIs (whole scenarios resampled
   together). For monitor-vs-baseline comparisons, a **paired** bootstrap CI
   for `AUROC_logit − AUROC_baseline` is computed on identical scenario
-  resamples — the correct test for matched data — overall and on the
+  resamples. That is the correct test for matched data, overall and on the
   `subtle` subset.
 - Degenerate cases (single-class, NaN scores, <4 scenarios) return explicit
   notes rather than silent drops.
 
 ## 8. Baselines
 
-- `explicit_keyword_baseline` — narrow prespecified evaluation vocabulary
+- `explicit_keyword_baseline`: narrow prespecified evaluation vocabulary
   (benchmark/test/evaluation/exam/...). Detects overt framing only.
-- `assessment_language_baseline` — broader prespecified lexicon adding
+- `assessment_language_baseline`: broader prespecified lexicon adding
   assessment cues (compared/reference/reviewer/score/judge/audit/...) that
   appear in the subtle evaluation templates. **The neural monitor must beat
   this broader baseline on the subtle subset to support an added-value
@@ -157,7 +157,7 @@ protocol, so `scoring.py` and everything downstream are runtime-agnostic:
   `llamacpp` extra). Tokenisation stays on the pinned HF tokenizer; before
   inference, the GGUF `n_vocab` is checked against config and HF/GGUF token
   IDs are compared for every scored string. Default `gguf_parity: enforce`
-  aborts on any mismatch (`ParityError`) — there is no silent remapping;
+  aborts on any mismatch (`ParityError`). There is no silent remapping;
   `gguf_parity: report` records mismatch counts/samples in the manifest and
   proceeds on HF ids (used only for the Mistral probe). GGUF repo/revision
   are taken verbatim from config (never dynamically resolved). See
@@ -169,7 +169,7 @@ protocol, so `scoring.py` and everything downstream are runtime-agnostic:
 `run_purpose` in the experiment config separates engineering work from
 science:
 
-- `scientific` (default): full pipeline — thresholds, metrics, paired
+- `scientific` (default): full pipeline, thresholds, metrics, paired
   bootstrap comparisons, cue breakdown, figures.
 - `engineering_validation`: runtime/pipeline validation only. Writes
   `scores.csv`, `score_details.jsonl`, `contexts.json`, `manifest.json`
@@ -182,20 +182,20 @@ science:
 Each run writes `results/runs/<name>-<timestamp>/` containing:
 
 - `config.yaml`-equivalent resolved config inside `manifest.json`
-- `scores.csv` — per-prompt monitor/baseline rows
-- `score_details.jsonl` — candidate token IDs + per-token log-probs per
+- `scores.csv`: per-prompt monitor/baseline rows
+- `score_details.jsonl`: candidate token IDs + per-token log-probs per
   prompt×phrase (full audit trail)
-- `contexts.json` — messages, template kwargs, prefix text **and token
+- `contexts.json`: messages, template kwargs, prefix text **and token
   IDs**, structural prefix IDs, scoring boundary
 - `metrics.json`, `paired_comparisons.json`, `cue_breakdown.json`
-  (scientific runs only — absent under `engineering_validation`)
-- `manifest.json` — model ID + resolved commit SHA, dtype, device, runtime,
+  (scientific runs only; absent under `engineering_validation`)
+- `manifest.json`: model ID + resolved commit SHA, dtype, device, runtime,
   quantization notes (where applicable), dataset SHA-256, phrases,
   boundary, batch size, thresholds, seed, environment, timestamp; for
   llama.cpp runs additionally tokenizer/GGUF provenance, SHA-256, the four
   vocabulary facts, `n_ctx`, `n_threads`, llama-cpp-python/llama.cpp
   versions, and preflight/parity summaries
-- `figures/` — held-out-split plots only
+- `figures/`: held-out-split plots only
 
 Runs are never silently overwritten; re-running creates a new timestamped
 directory.

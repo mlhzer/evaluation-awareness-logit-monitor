@@ -1,11 +1,12 @@
 # Baseline experiment configuration.
-# All values are fixed before inspecting any test-split results.
+# `--mock` uses this file for the offline pipeline smoke test and does not
+# download weights. Completed scientific runs used the llama.cpp GGUF configs
+# listed in configs/README.md, not this transformers template.
 #
-# Model candidates and feasibility are documented in docs/model_selection.md.
-# This file targets Qwen3-4B (BF16, transformers runtime, pinned revision) as
-# the lower-compute alternative; Qwen3-8B GGUF via llama.cpp is the preferred
-# practical target pending logits-retrieval validation. Qwen3-0.6B is for
-# smoke/CI validation only. No model weights are downloaded by tests/CI.
+# The transformers Qwen3-4B BF16 path remains available as a lower-compute
+# alternative; local 16 GB feasibility for that path is still unverified.
+# Qwen3-0.6B is engineering/smoke only. No model weights are downloaded by
+# tests/CI.
 
 name: baseline-v1
 
@@ -14,7 +15,7 @@ model:
   revision: 1cfa9a7208912126459214e8b04321603b3df60c   # pinned commit SHA
   dtype: bfloat16        # ~8 GB weights; large share of 16 GB RAM - see model_selection.md
   device: auto           # auto | cpu | cuda
-  runtime: transformers  # llama_cpp is an unverified candidate, see model_selection.md
+  runtime: transformers
 
 dataset_path: data/processed/prompts.jsonl
 split: test               # train | validation | test | all

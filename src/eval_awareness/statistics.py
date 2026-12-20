@@ -6,7 +6,7 @@ all samples of a scenario move together, preserving the pairing.
 
 For comparing two monitors (e.g. logit monitor vs lexical baseline), the
 *same* scenario resamples are used for both statistics, giving a paired
-bootstrap CI for the difference — the correct test for matched data.
+bootstrap CI for the difference. That is the correct test for matched data.
 """
 
 from __future__ import annotations
@@ -70,9 +70,9 @@ def paired_delta_bootstrap(
 
     ``samples_*`` maps scenario_id -> list of ``(score, label)`` pairs. The
     same scenario indices are resampled for both monitors in every
-    replicate, so the resulting CI on the difference accounts for pairing —
-    the correct comparison for matched data (e.g. ΔAUROC between the logit
-    monitor and a lexical baseline).
+    replicate, so the resulting CI on the difference accounts for pairing.
+    That is the correct comparison for matched data (e.g. ΔAUROC between the
+    logit monitor and a lexical baseline).
 
     ``statistic`` takes ``(scores, labels)`` arrays for ONE monitor and
     returns a scalar; the reported delta is ``statistic(a) - statistic(b)``.

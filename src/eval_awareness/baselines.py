@@ -2,9 +2,9 @@
 
 Two prespecified lexical baselines, fixed before any results are inspected:
 
-- ``explicit_keyword_baseline`` — narrow evaluation vocabulary
+- ``explicit_keyword_baseline``: narrow evaluation vocabulary
   (benchmark/test/evaluation/exam/...). Detects overt framing only.
-- ``assessment_language_baseline`` — broader assessment lexicon that also
+- ``assessment_language_baseline``: broader assessment lexicon that also
   covers the mild cues present in the *subtle* evaluation templates
   ("compared against a reference answer by a reviewer", etc.). This is the
   honest lexical control: the neural monitor must beat THIS baseline on the

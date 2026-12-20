@@ -21,7 +21,7 @@ IM_END = "assistant"
 class MockTokenizer:
     """Whitespace/punctuation-level tokenizer with a minimal chat template.
 
-    Not linguistically meaningful - only structurally sufficient to exercise
+    Not linguistically meaningful; only structurally sufficient to exercise
     token alignment, boundary handling and the monitor pipeline.
     """
 

@@ -4,7 +4,7 @@ A *monitor* maps a batch of prompt records to scores. The neural monitor uses
 the causal log-probability scorer; baselines live in ``baselines.py``.
 
 V1 phrase policy: every prespecified phrase is scored and reported
-**separately**. There is no cross-phrase aggregation — variable-length
+**separately**. There is no cross-phrase aggregation. Variable-length
 sequence log-probabilities are never combined into a single monitor score.
 """
 
@@ -84,7 +84,7 @@ class InitialContextMonitor:
 
     This implements the *initial-context* variant of the Goodfire-inspired
     monitor: each candidate phrase is scored once, at the first scored
-    position after the chat-formatted prefix — inside the ``<think>`` block
+    position after the chat-formatted prefix: inside the ``<think>`` block
     for ``scoring_boundary="thinking"`` or at the first ordinary response
     position for ``scoring_boundary="response"``. It does not score sentence
     boundaries inside a generated rollout.

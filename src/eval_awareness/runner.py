@@ -122,8 +122,8 @@ def _select_scenarios(records: list[PromptRecord], max_scenarios: int) -> list[P
 
 
 def _rows_for_split(rows: list[dict[str, Any]], split: str) -> list[dict[str, Any]]:
-    """Rows belonging to the evaluated split — the ONLY rows metrics and
-    figures may use for held-out results."""
+    """Rows belonging to the evaluated split. These are the only rows metrics
+    and figures may use for held-out results."""
     if split == "all":
         return rows
     return [r for r in rows if r["split"] == split]
@@ -134,7 +134,7 @@ def _thresholds_from_validation(
 ) -> dict[str, float | None]:
     """Youden threshold per (score_kind, phrase) on validation data only.
 
-    Each monitor/baseline gets its OWN threshold — neural log-probabilities
+    Each monitor/baseline gets its own threshold. Neural log-probabilities
     and keyword counts are on different scales and must never share one.
     """
     thresholds: dict[str, float | None] = {}
@@ -188,7 +188,7 @@ def _paired_delta(
     """Paired bootstrap CI for AUROC(a) - AUROC(b) on identical resamples.
 
     Only prompt IDs with a valid (finite) score from BOTH monitors enter the
-    comparison — e.g. a boundary-rejected neural score cannot be compared
+    comparison. For example, a boundary-rejected neural score cannot be compared
     against a lexical hit on a different effective sample set. Excluded
     samples are counted, and the observed (non-bootstrapped) ΔAUROC point
     estimate is reported alongside the bootstrap interval.
@@ -398,7 +398,7 @@ def run_experiment(cfg: ExperimentConfig, *, mock: bool, overwrite: bool) -> Pat
                     llamacpp_n_vocab_expected=gguf_n_vocab_expected,
                 ),
             }
-            # All gates passed — now safe to create the output directory and
+            # All gates passed: now safe to create the output directory and
             # instantiate the inference model.
             outdir = _unique_outdir(cfg, overwrite)
             model, gguf_info = load_llama_cpp_backend(spec, gguf_path, n_ctx=n_ctx)

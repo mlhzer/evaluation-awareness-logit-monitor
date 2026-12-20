@@ -1,6 +1,6 @@
 """Tests for the llama.cpp backend.
 
-CI-safe tests use a fake ``llm`` object — no weights, no llama_cpp import.
+CI-safe tests use a fake ``llm`` object. No weights, no llama_cpp import.
 Real-runtime tests are gated behind ``RUN_LLAMA_CPP_TESTS=1`` and
 ``EAW_GGUF_MODEL_PATH`` pointing at the authorised Qwen3-0.6B Q8_0 GGUF.
 """
@@ -548,7 +548,7 @@ def test_runner_live_n_vocab_match_reaches_loader_with_observed_value(
     with pytest.raises(RuntimeError, match="loader reached"):
         run_experiment(cfg, mock=False, overwrite=True)
     assert len(loader_calls) == 1
-    # The observed live value — identical here to the constant, but passed
+    # The observed live value: identical here to the constant, but passed
     # through as an observation, not labelled as one.
     assert facts_calls.get("llamacpp_n_vocab") == GGUF_NVOCAB
 
@@ -746,7 +746,7 @@ def test_spike_score_reproduction(real_stack) -> None:
             device="cpu",
         )
         assert res.boundary_compatible
-        # Two distinct, independently defined expectations — the ~2.49e-4
+        # Two distinct, independently defined expectations: the ~2.49e-4
         # gap between the two references is a numerical-convention
         # difference, not an error: the application scorer (scoring.py,
         # frozen methodology) reduces in float32 via torch.log_softmax over

@@ -1,6 +1,6 @@
 """Optional tokenizer-only regression test for the pinned Qwen3 templates.
 
-Requires NO model weights — only tokenizer/config files (~16 MB) for
+Requires no model weights, only tokenizer/config files (~16 MB) for
 ``Qwen/Qwen3-4B`` at the pinned revision. Disabled by default; enable with:
 
     RUN_TOKENIZER_TESTS=1 pytest tests/test_qwen_template.py

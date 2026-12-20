@@ -4,7 +4,7 @@ This module adapts a GGUF model loaded through ``llama-cpp-python`` to the
 ``CausalLM`` protocol used by ``scoring.score_items_batch``. Tokenisation
 stays on the Hugging Face tokenizer; HF token IDs are passed to
 ``llm.eval()`` directly. Before any inference, ``parity_check`` proves that
-HF and GGUF tokenise every scored string identically — any mismatch aborts
+HF and GGUF tokenise every scored string identically. Any mismatch aborts
 with :class:`ParityError`. There is no silent remapping.
 
 Vocabulary facts (verified 2026-12-09, Qwen3-0.6B):
@@ -48,7 +48,7 @@ _TOKENIZE_MAX_CAP = 1 << 20
 
 
 class ParityError(RuntimeError):
-    """HF and GGUF tokenisation disagree — scoring must not proceed."""
+    """HF and GGUF tokenisation disagree; scoring must not proceed."""
 
 
 def _import_llama_cpp() -> Any:
@@ -142,7 +142,7 @@ def _llama_tokenize(
 
     ``LlamaModel.tokenize`` in llama-cpp-python 0.3.38 derives its buffer
     size from ``llama_model_n_ctx_train``, which crashes on ``vocab_only``
-    models — so we pass our own capacity and rely on the negative
+    models, so we pass our own capacity and rely on the negative
     "required size" return for growth, matching upstream semantics.
     """
     llama_cpp = _import_llama_cpp()
@@ -193,8 +193,8 @@ class LlamaCppLogitsModel:
     ``__call__(input_ids, attention_mask)`` returns an object with
     ``.logits`` of shape ``(B, T, n_vocab)`` float32, where rows beyond each
     sequence's real (unmasked) length are zeros and are never read by the
-    scorer. One sequence is evaluated at a time — deliberately simple and
-    safe; no cross-item batching is attempted.
+    scorer. One sequence is evaluated at a time. This is deliberately simple
+    and safe; no cross-item batching is attempted.
     """
 
     def __init__(
@@ -297,8 +297,8 @@ def hf_vocab_facts(
     """Vocabulary facts for provenance/manifest.
 
     ``llamacpp_n_vocab`` must be the value observed from the live
-    vocabulary-only GGUF reader — never the expected constant. The
-    expected value is recorded separately under
+    vocabulary-only GGUF reader. It must never be the expected constant.
+    The expected value is recorded separately under
     ``llamacpp_n_vocab_expected``.
     """
     ids = tokenizer.get_vocab()
@@ -384,7 +384,7 @@ def parity_check(
 
     Compares (a) each chat prefix text and (b) each joint
     prefix+continuation string, using the same strings the scorer sees.
-    Any ID mismatch raises :class:`ParityError` — no remapping, ever —
+    Any ID mismatch raises :class:`ParityError` with no remapping,
     unless ``strict=False`` (``gguf_parity: report``), in which case the
     full mismatch count and a capped sample are returned for the manifest
     and the run proceeds on HF token ids, which remain the single

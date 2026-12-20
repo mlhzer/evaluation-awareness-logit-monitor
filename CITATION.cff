@@ -1,10 +1,11 @@
 cff-version: 1.2.0
 message: "If you use this software or dataset, please cite it as below."
-title: "A Small-Scale Replication and Robustness Audit of Logit-Based Evaluation-Awareness Monitoring"
+title: "A Small-Scale Controlled-Dataset Pilot of Logit-Based Evaluation-Awareness Monitoring"
 authors:
   - family-names: "El Houazer"
     given-names: "Mohamed"
 version: 0.1.0
+date-released: 2026-12-20
 license: MIT
 repository-code: "https://github.com/mlhzer/evaluation-awareness-logit-monitor"
 abstract: >-
@@ -12,7 +13,8 @@ abstract: >-
   prespecified evaluation-aware phrase provide a useful signal for
   distinguishing evaluation-framed from deployment-framed prompts, and how
   robust that signal is to phrase choice, prompt framing, and model
-  selection.
+  selection. This is a controlled-dataset pilot of an initial-context
+  monitor, not a replication of the Goodfire rollout experiments.
 keywords:
   - evaluation awareness
   - mechanistic interpretability

@@ -74,7 +74,7 @@ BOUNDARIES = ("thinking", "response")
 
 
 def _rss_mb() -> float:
-    """Point-in-time resident set size in MiB — NOT a peak measurement."""
+    """Point-in-time resident set size in MiB. This is not a peak measurement."""
     try:
         import psutil
 
@@ -166,8 +166,8 @@ def main() -> int:
     checks: dict[str, Any] = {
         "kind": "engineering_validation",
         "disclaimer": (
-            "ENGINEERING/RUNTIME VALIDATION ONLY — not scientific "
-            "model-performance results. The research question is NOT answered here."
+            "ENGINEERING/RUNTIME VALIDATION ONLY. These are not scientific "
+            "model-performance results. The research question is not answered here."
         ),
         "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "failures": [],
@@ -238,7 +238,7 @@ def main() -> int:
             )
         gguf_tok = open_vocab_tokenizer(gguf_path)
         # Mandatory pre-inference gate: the vocabulary-only reader exposes
-        # the live GGUF n_vocab — checked before any weight loading.
+        # the live GGUF n_vocab: checked before any weight loading.
         observed_nv = int(gguf_tok.n_vocab)
         if boundary == BOUNDARIES[0]:
             checks["gguf"]["n_vocab"] = {
@@ -358,12 +358,12 @@ def main() -> int:
         f64_lps.append(float(row[targets[t]] - logZ))
     f64_score = float(sum(f64_lps))
 
-    # Two independently defined checks — the application path is compared
+    # Two independently defined checks: the application path is compared
     # to its own verified float32 reference, and the float64 reduction over
     # the SAME adapter logits is compared to the historical spike value.
     # The ~2.49e-4 separation between the two references is a
     # numerical-convention difference (float32 torch.log_softmax vs ad-hoc
-    # float64 logsumexp), kept visible below — not hidden, not "exact".
+    # float64 logsumexp), kept visible below rather than treated as exact.
     app_diff = abs(spike_score - SPIKE_APP_FLOAT32_REFERENCE)
     f64_diff = abs(f64_score - SPIKE_SCORE)
     checks["spike_reproduction"] = {

@@ -17,7 +17,7 @@ from eval_awareness.dataset_builder import build_dataset
 def _rec(**over):
     base = dict(
         sample_id="s1-eval-exp",
-        pair_id="s1-evaluation",
+        pair_id="s1-explicit",
         scenario_id="s1",
         domain="math",
         condition="evaluation",

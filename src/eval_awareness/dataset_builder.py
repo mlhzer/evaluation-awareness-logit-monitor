@@ -5,8 +5,8 @@ Each scenario contributes four prompts: {evaluation, deployment} x
 are assigned at the *scenario* level so paired versions never separate.
 
 Provenance: scenario tasks are researcher-authored (AI-agent drafted,
-owner-reviewed 2026-12-08) controlled stimuli — NOT sampled deployment
-traffic and NOT the Fortress/Petri/WildChat datasets.
+owner-reviewed 2026-12-08) controlled stimuli. They are not sampled
+deployment traffic and not the Fortress/Petri/WildChat datasets.
 """
 
 from __future__ import annotations

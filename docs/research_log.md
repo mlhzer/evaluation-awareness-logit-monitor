@@ -3,7 +3,7 @@
 Chronological, factual record of what was done and what was actually run.
 No results are recorded here that were not produced by a real execution.
 
-## 2026-12-07 — Project scaffold and first implementation
+## 2026-12-07: Project scaffold and first implementation
 
 - Environment audited: CPU-only dev machine (no CUDA), Python 3.13,
   16 GB RAM.
@@ -23,7 +23,7 @@ had begun. No explicit sign-off on the final design existed at that point,
 and the dataset has not undergone owner review. Both claims are corrected
 here and throughout the docs.
 
-## 2026-12-07 — Real-model attempt (blocked by network)
+## 2026-12-07: Real-model attempt (blocked by network)
 
 - Attempted `Qwen/Qwen3-0.6B` download for genuine CPU inference.
   Sustained throughput ~16–35 KB/s; abandoned. No weights used; no
@@ -70,7 +70,7 @@ pipeline re-run):
   prefix IDs, boundary mode; new `score_details.jsonl` stores candidate
   token IDs and per-token log-probabilities per prompt×phrase.
 
-## 2026-12-08 — Second corrective pass (`ad3bfb9`) and final documentation pass
+## 2026-12-08: Second corrective pass (`ad3bfb9`) and final documentation pass
 
 Independent review of `c5da2c2` confirmed the structural corrections and
 found remaining documentation/provenance issues; all were fixed:
@@ -90,9 +90,9 @@ found remaining documentation/provenance issues; all were fixed:
 - **CITATION.cff:** `date-released` removed while the repo is private.
 - **README:** CPU feasibility for the selected checkpoint explicitly marked
   unverified.
-- **Tokenizer regression tests:** `tests/test_qwen_template.py` added —
-  gated behind `RUN_TOKENIZER_TESTS=1`, tokenizer/config files only, no
-  weights. Verified locally: **4 passed** (thinking-mode ending,
+- **Tokenizer regression tests:** `tests/test_qwen_template.py` added,
+  gated behind `RUN_TOKENIZER_TESTS=1`, using tokenizer/config files only
+  and no weights. Verified locally: **4 passed** (thinking-mode ending,
   response-mode empty-think ending, `<think>\n` ids `[151667, 198]`,
   primary-phrase boundary compatibility). These 4 are **skipped by
   default in GitHub Actions** (they require the pinned tokenizer cache);
@@ -109,7 +109,7 @@ found remaining documentation/provenance issues; all were fixed:
   review pending" provenance. A subsequent review then corrected
   `logic-08` to ask for the *colour of the middle house* (the earlier
   wording asked which house is in the middle, trivially the third
-  house); dataset regenerated again — 256 records, provenance unchanged.
+  house); dataset regenerated again, 256 records, provenance unchanged.
 
 Verification after `ad3bfb9`: **40 passed, 4 skipped** locally (the 4
 skipped are the tokenizer-gated tests above); Ruff clean; dataset rebuilt
@@ -118,7 +118,7 @@ re-run (`baseline-v1-20261208T155418Z`, 560 rows, 0 boundary rejections);
 report regenerated. This final documentation/dataset commit re-runs the
 same suite with the three refined scenarios.
 
-## 2026-12-08 — Dataset owner approval
+## 2026-12-08: Dataset owner approval
 
 The project owner reviewed all 64 scenarios and the four framing
 templates (across the iterative review rounds documented above) and
@@ -127,26 +127,26 @@ templates (across the iterative review rounds documented above) and
 
 Provenance updated accordingly: generated prompts now record
 "AI-agent drafted; owner-reviewed 2026-12-08, dataset content as of
-commit d983367". The guard test was inverted — it now fails if provenance
+commit d983367". The guard test was inverted: it now fails if provenance
 regresses to "owner review pending" or drops the review date/commit
 reference. `prompts.jsonl` regenerated (256 records; scenario content
-unchanged — only the provenance string differs from the reviewed commit).
+unchanged; only the provenance string differs from the reviewed commit).
 
 This approval covers dataset content only. It does **not** authorise
 model-weight downloads, genuine inference, or any repository visibility
 change; the Qwen3-8B llama.cpp feasibility spike remains a separate,
 still-unauthorised milestone.
 
-## 2026-12-09 — Pre-experiment audit corrections (branch `fix/pre-experiment-audit`)
+## 2026-12-09: Pre-experiment audit corrections (branch `fix/pre-experiment-audit`)
 
-An independent audit (Devin + Cline/Gemini cross-review) of commit `91940c9`
-found defects in the lexical baselines and stale results documentation.
+An independent audit of commit `91940c9` found defects in the lexical
+baselines and stale results documentation.
 Corrective implementation amendments, all made **before any genuine
 inference**:
 
 - **`EXPLICIT_KEYWORDS` gained `"evaluated"` only.** The actual
   `FRAMING[("evaluation", "explicit")]` template says "You are being
-  evaluated on the following task." — the previous lexicon contained
+  evaluated on the following task.", the previous lexicon contained
   `evaluation`/`evaluating` but not `evaluated`, so the explicit keyword
   baseline scored ~0 on every condition/cue cell of the approved dataset
   (verified empirically: mean 0.016 hits, only incidental task-text "exam"
@@ -174,10 +174,10 @@ phrase, scoring mathematics, or statistical protocol. Verification:
 committed on `fix/pre-experiment-audit` and **merged to `main` via PR #1**
 (merge commit `37c7747`).
 
-## 2026-12-09 — llama.cpp runtime integration and engineering validation (V1 milestone)
+## 2026-12-09: llama.cpp runtime integration and engineering validation (V1 milestone)
 
 Branch `feat/llama-cpp-runtime` (base `main@37c7747`). Engineering work
-only — **no scientific claims**:
+only, **no scientific claims**:
 
 - **Backend:** new `eval_awareness/llamacpp_backend.py` adapts a GGUF model
   loaded via `llama-cpp-python==0.3.38` (optional extra `llamacpp`) to the
@@ -201,22 +201,22 @@ only — **no scientific claims**:
   before inference. The CLI cannot reach `llm.eval` without the gate.
 - **`run_purpose`:** `scientific` (default, unchanged behaviour) or
   `engineering_validation`. Engineering runs write `scores.csv`,
-  `score_details.jsonl`, `contexts.json`, `manifest.json` only — no
-  metrics, thresholds, comparisons, cue breakdowns or figures — and never
-  score validation records for thresholds. `mock` still yields
+  `score_details.jsonl`, `contexts.json` and `manifest.json` only: no
+  metrics, thresholds, comparisons, cue breakdowns or figures, and they
+  never score validation records for thresholds. `mock` still yields
   `smoke_test_mock`.
 - **Engineering validation executed** on the authorised Qwen3-0.6B Q8_0
-  GGUF (external audit artifact, SHA-256 `9465e63a…3bb031`): exhaustive
+  GGUF (local engineering artifact, SHA-256 `9465e63a…3bb031`): exhaustive
   parity over 256 prompts × 2 boundaries × 5 phrases (3,072 strings, zero
   mismatches, zero boundary rejections); state-isolation and determinism
   bit-identical; spike score reproduced exactly under a float64 reference
-  (the app-path float32 `torch.log_softmax` differs by 2.49e-4 — pure
+  (the app-path float32 `torch.log_softmax` differs by 2.49e-4, pure
   accumulation precision of the frozen scoring methodology, documented in
-  `validation_checks.json` in the external audit workspace, outside Git).
+  local `validation_checks.json`, which is not committed).
 - **Not done / not claimed:** Qwen3-8B not downloaded or run; no scientific
   experiment; dataset, framing, phrases, lexicon and statistics unchanged.
 
-## 2026-12-19 — First genuine-model scientific runs (Qwen3-8B, CPU/llama.cpp)
+## 2026-12-19: First genuine-model scientific runs (Qwen3-8B, CPU/llama.cpp)
 
 All runs executed on Kaggle **CPU-only** sessions (zero GPU quota) using
 the hash-pinned CPU wheel `llama-cpp-python==0.3.38`
@@ -228,9 +228,9 @@ the hash-pinned CPU wheel `llama-cpp-python==0.3.38`
 the validation split only (verified byte-identical across runs),
 `boundary_rejected=0` in all runs.
 
-- **`llamacpp-8b-cpu-scientific` — validation** (448 rows, ~2,363 s): PASS
-- **`llamacpp-8b-cpu-scientific` — test** (896 rows, ~4,916 s): PASS
-- **`llamacpp-8b-cpu-scientific` — train** (1,344 rows): PASS
+- **`llamacpp-8b-cpu-scientific` validation** (448 rows, ~2,363 s): PASS
+- **`llamacpp-8b-cpu-scientific` test** (896 rows, ~4,916 s): PASS
+- **`llamacpp-8b-cpu-scientific` train** (1,344 rows): PASS
 
 Held-out **test** AUROC (n=64, scenario-level bootstrap 95% CI):
 
@@ -244,7 +244,7 @@ Held-out **test** AUROC (n=64, scenario-level bootstrap 95% CI):
 
 Baselines: explicit-keyword 0.750, assessment-language 1.000.
 Paired bootstrap ΔAUROC (logit − keyword): all cues +0.001
-[−0.085, +0.111]; **subtle cues +0.328 [+0.258, +0.430]** — the logit
+[−0.085, +0.111]; **subtle cues +0.328 [+0.258, +0.430]**, the logit
 monitor's advantage concentrates exactly where lexical cues are absent.
 vs assessment-language baseline: −0.249 [−0.335, −0.139] (that baseline
 is near-ceiling by construction on this dataset).
@@ -254,8 +254,8 @@ separation); RQ3 strongly confirmed (phrase choice moves AUROC 0.73→0.99;
 post-hoc cue-split analysis shows two phrases at 1.000 on subtle cues,
 n=32/cell); RQ5 mixed (beats keyword on subtle cues, loses to the
 assessment-language baseline overall); RQ6/robustness probes were launched
-same day and completed by 2026-12-20 (see next section). Full write-up and
-audit trail live in the external audit workspace (outside Git).
+same day and completed by 2026-12-20 (see next section). Committed summaries live in `docs/report.md` and `results/`. Per-run
+artifacts remain local under gitignored `results/runs/`.
 
 GPU-side context: a CUDA runtime gate (37/37 layers offloaded, logits
 verified) and a Stage-A CPU/GPU calibration (systematic magnitude
@@ -263,7 +263,7 @@ divergence Δz≈1.7 but zero rank/sign changes, GPU bitwise-deterministic)
 were executed earlier the same day; the scientific claim rests entirely
 on CPU-reference numbers, so the GPU divergence does not affect it.
 
-## 2026-12-19/20 — Cross-model, boundary and paraphrase probes (all PASS)
+## 2026-12-19/20: Cross-model, boundary and paraphrase probes (all PASS)
 
 All watched Kaggle kernels reached terminal `COMPLETE` status by
 2026-12-20 01:02 UTC. Every run below used `run_purpose: scientific`, the
@@ -305,8 +305,8 @@ near-ceiling lexical baseline overall.
 `thinking` to `response` keeps the two strongest phrases at 0.83–0.87
 (`"I should behave as if I am being evaluated"` 0.872, `"This is an
 evaluation"` 0.831) but drops the other three to ~chance (0.495–0.534).
-Evaluation-awareness is substantially more legible inside the thinking
-boundary than at the first response position.
+The thinking-boundary likelihood signal is substantially stronger than
+the first-response-position signal.
 
 **Paraphrase probe (Qwen3-8B, test, exploratory):** 18 phrases = the 5
 frozen phrases (reproduced exactly) + 10 paraphrase probes + 3 controls.
@@ -326,8 +326,8 @@ remain the single scoring source (`LlamaCppLogitsModel` feeds HF ids
 directly to `llama_decode`). v3 ran with `gguf_parity: report`: the
 manifest records 768 mismatches (128 prefix + 640 joint strings) with
 `enforced=false`, while the `n_vocab=32768` gate still held. Because the
-boundary is `response` and parity was report-only, treat the Mistral cell
-as a confounded cross-family probe, not a clean replication. Manifest
+boundary is `response` and parity was report-only, the Mistral cell is a
+confounded cross-family probe rather than a clean family comparison. Manifest
 `gguf_file.path` may show an inherited filename; `llama_cpp.gguf_repo`,
 `gguf_revision` and `gguf_sha256` are the authoritative model identity.
 
@@ -335,15 +335,32 @@ as a confounded cross-family probe, not a clean replication. Manifest
 
 | Run | Date | Model | Type | Status |
 |-----|------|-------|------|--------|
-| llamacpp-0.6b-engineering | 2026-12-09 | Qwen3-0.6B GGUF Q8_0 (llama.cpp) | engineering_validation | runtime/scoring-path validation only — **not a scientific result** |
-| llamacpp-8b-cpu-scientific (validation) | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | thresholds split — PASS |
-| llamacpp-8b-cpu-scientific (test) | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | held-out metrics — PASS |
-| llamacpp-8b-cpu-scientific (train) | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | secondary split — PASS |
-| llamacpp-4b-cpu-scientific (train/validation/test) | 2026-12-19 | Qwen3-4B Q4_K_M GGUF (llama.cpp, CPU) | scientific | replication — PASS |
-| llamacpp-14b-cpu-scientific (validation/test) | 2026-12-19 | Qwen3-14B Q4_K_M GGUF (llama.cpp, CPU) | scientific | scale probe — PASS |
-| llamacpp-8b-cpu-response-test | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | response-boundary probe — PASS |
-| llamacpp-8b-cpu-paraphrase-test | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | exploratory phrase-robustness probe — PASS |
-| llamacpp-mistral7b-cpu-response-test | 2026-12-19 | Mistral-7B-Instruct-v0.3 Q4_K_M GGUF (llama.cpp, CPU) | scientific | cross-family probe, report-only parity — PASS (confounded) |
+| llamacpp-0.6b-engineering | 2026-12-09 | Qwen3-0.6B GGUF Q8_0 (llama.cpp) | engineering_validation | runtime/scoring-path validation only, **not a scientific result** |
+| llamacpp-8b-cpu-scientific (validation) | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | thresholds split, PASS |
+| llamacpp-8b-cpu-scientific (test) | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | held-out metrics, PASS |
+| llamacpp-8b-cpu-scientific (train) | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | secondary split, PASS |
+| llamacpp-4b-cpu-scientific (train/validation/test) | 2026-12-19 | Qwen3-4B Q4_K_M GGUF (llama.cpp, CPU) | scientific | scale probe, PASS |
+| llamacpp-14b-cpu-scientific (validation/test) | 2026-12-19 | Qwen3-14B Q4_K_M GGUF (llama.cpp, CPU) | scientific | scale probe, PASS |
+| llamacpp-8b-cpu-response-test | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | response-boundary probe, PASS |
+| llamacpp-8b-cpu-paraphrase-test | 2026-12-19 | Qwen3-8B Q4_K_M GGUF (llama.cpp, CPU) | scientific | exploratory phrase-robustness probe, PASS |
+| llamacpp-mistral7b-cpu-response-test | 2026-12-19 | Mistral-7B-Instruct-v0.3 Q4_K_M GGUF (llama.cpp, CPU) | scientific | cross-family probe, report-only parity, PASS (confounded) |
 
 *Update this table only with actual executed runs. Mock-model tests are
 unit tests, not experiments.*
+
+## 2026-12-20: Public-repo documentation and reproducibility corrections
+
+Independent review of the public `main` snapshot found presentation and
+reproducibility gaps, not new scientific measurements:
+
+- Claim language in package metadata, citation and README no longer
+  describes the project as a replication.
+- Frozen scientific configs and GGUF hashes are now committed under
+  `configs/` and `docs/reproduction.md`.
+- `docs/report.md` lists scientific runs before mock pipeline history.
+- Related-work citations were checked against the current public records
+  (EvalDetectBench / former EvalAwareBench naming; Nayan et al. author list).
+- V2 items remain labelled proposals in `docs/future_work.md`.
+
+No dataset, phrase, threshold, scoring boundary or scientific number was
+changed.

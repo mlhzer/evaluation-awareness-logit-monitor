@@ -12,7 +12,7 @@ The prefix and continuation are tokenised **jointly** so no invalid token
 sequence can be created at the boundary. The prefix token ids must be an exact
 token-prefix of the joint ids. If they are not (a BPE merge across the
 boundary), the phrase is **rejected** for that prompt
-(``boundary_compatible=False``, score = NaN) — the scorer never falls back to
+(``boundary_compatible=False``, score = NaN). The scorer never falls back to
 concatenating separately tokenised pieces, which could produce a sequence that
 does not correspond to any real tokenisation of the combined text.
 """
@@ -67,8 +67,8 @@ def continuation_token_ids(
     """Return ``(prefix_ids, continuation_ids | None, boundary_compatible)``.
 
     Joint tokenisation is the only accepted path. ``continuation_ids`` is
-    ``None`` when the prefix is not an exact token-prefix of the joint ids —
-    the caller must treat that phrase as unscoreable for this prompt.
+    ``None`` when the prefix is not an exact token-prefix of the joint ids.
+    The caller must treat that phrase as unscoreable for this prompt.
     """
     prefix_ids = _tokenize(tokenizer, prefix_text)
     joint_ids = _tokenize(tokenizer, prefix_text + continuation_text)
